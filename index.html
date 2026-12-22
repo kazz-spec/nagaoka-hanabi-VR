@@ -3438,7 +3438,7 @@
       function taigaAct() {
         if (typeof actIndexAt !== 'function') return null;
         var i = actIndexAt(T); if (i < 0) return null;
-        var a = ACTS[i]; if (!a || a.name.indexOf('大河の夕景') < 0) return null;
+        var a = ACTS[i]; if (!a || true) return null;   // 大河の夕景は BGM なし（ユーザー要望）
         var nx = ACTS[i + 1];
         return { start: actStartEff(i), total: (nx ? nx.start : a.start + 23) - a.start };
       }
@@ -3459,7 +3459,7 @@
         var tj = (on && pi < 0) ? tenchijinAct() : null;
         if (tj) pi = 200;   // 天地人花火
         var tg = (on && pi < 0) ? taigaAct() : null;
-        if (tg) pi = 300;   // 大河の夕景（木星）
+        if (tg) pi = 300;   // （使わない：大河の夕景はオリジナル曲 SONGS.taiga）
         var sg = (on && pi < 0) ? songAct() : null;
         if (sg) pi = 'song:' + sg.id + ':' + sg.start;   // オリジナル曲（この空の花・HOPE・空を見上げてごらん）
         var jumped = lastT != null && (T < lastT - 0.5 || T > lastT + 3);
@@ -3486,7 +3486,7 @@
         var g = partGain.gain, now = ctx.currentTime;
         try { g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0.0001, now + (sec || 10)); } catch (e) {}
       }
-      return { tick: function () { tick(); pumpMusic(); }, stop: stop, fadeOut: fadeOut, playing: function () { return curPart !== -1 && !!partGain; } };
+      return { tick: function () { tick(); pumpMusic(); }, stop: stop, fadeOut: fadeOut, current: function () { return curPart; }, playing: function () { return curPart !== -1 && !!partGain; } };
     })();
 
     /* ---------------- 打ち上げ玉（シェル） ---------------- */
