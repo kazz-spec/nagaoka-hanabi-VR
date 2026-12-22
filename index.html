@@ -1936,7 +1936,7 @@
          過ぎて落下に転じるが、フェードは頂点を起点に下の aFall で
          始まり、頂点付近で消し切る（tcA は常に tc のまま＝
          弾道計算は一切止めない） */
-      '  float tcA = tc;',
+      '  float tcA = (aFx.y < -0.5) ? min(tc, -aFx.y - 1.0) : tc;',   // そろって消える型：開ききった時点で尾の形を止める（尾が中心側から縮まない）
       '  float k = aMisc.x;',
       '  float dragF = (k > 0.001) ? (1.0 - exp(-k * tcA)) / k : tcA;',
       '  vec3 pos = position + aVel * dragF;',
@@ -5191,15 +5191,18 @@
          追加の1基は右端からちょうど1ステップ外側に等間隔で並び、
          同種の同時打ち上げは必ず偶数基・等間隔になる */
       var totalN = extraRight ? n + 1 : n;
-      for (var i = 0; i < totalN; i++) {
+      var span0 = cx - halfW, span1 = cx + halfW + (extraRight && n > 1 ? 2 * halfW / (n - 1) : 0);
+      var nLoc = (positions && positions.length) ? positions.length : Math.max(1, Math.ceil(totalN / 2));   // 2発セットを置く場所の数（等間隔）
+      for (var i = 0; i < nLoc * 2; i++) {
         (function (idx) {
-          var fx = (positions && positions.length) ? positions[idx % positions.length]
-                   : cx - halfW + (n > 1 ? (2 * halfW * idx / (n - 1)) : 0);   // positions 指定時（ACT 5）は赤印3か所からだけ上げる
-          if (maxX != null && fx > maxX) return;   // maxX 指定時はそれより右の基は打たない（ACT 5の右端の赤丸位置の除外用）
+          var loc = idx >> 1, side = (idx % 2 === 0) ? 1 : -1;
+          var fx = (positions && positions.length) ? positions[loc]
+                   : (nLoc > 1 ? span0 + (span1 - span0) * loc / (nLoc - 1) : cx);
+          if (maxX != null && fx > maxX) return;
           var fz = riverCenterZ(fx) - 330;
-          var dir = (idx % 2 === 0) ? 1 : -1;
+          var dir = side;   // 同じ場所から右向き・左向きの2発（V字）
           var fn = function () { burstCrossMine(fx, fz, dir, col); };
-          var d = stagger ? idx * stagger : 0;
+          var d = stagger ? loc * stagger * 2 : 0;   // 2発は同時。場所ごとのずらしは従来の2基分
           if (d > 0.001) later(d, fn); else fn();
         })(i);
       }
@@ -5761,15 +5764,18 @@
       /* extraRight（ACT 4・ACT 6共通・ユーザー要望）：右端のさらに右へ同じ
          間隔で1基足し、同種の同時打ち上げを必ず偶数基・等間隔にする */
       var totalN = extraRight ? n + 1 : n;
-      for (var i = 0; i < totalN; i++) {
+      var span0 = cx - halfW, span1 = cx + halfW + (extraRight && n > 1 ? 2 * halfW / (n - 1) : 0);
+      var nLoc = (positions && positions.length) ? positions.length : Math.max(1, Math.ceil(totalN / 2));   // 2発セットを置く場所の数（等間隔）
+      for (var i = 0; i < nLoc * 2; i++) {
         (function (idx) {
-          var fx = (positions && positions.length) ? positions[idx % positions.length]
-                   : cx - halfW + (n > 1 ? (2 * halfW * idx / (n - 1)) : 0);   // positions 指定時（ACT 5）は赤印3か所からだけ上げる
-          if (maxX != null && fx > maxX) return;   // maxX 指定時はそれより右の基は打たない（ACT 5の右端の赤丸位置の除外用）
+          var loc = idx >> 1, side = (idx % 2 === 0) ? 1 : -1;
+          var fx = (positions && positions.length) ? positions[loc]
+                   : (nLoc > 1 ? span0 + (span1 - span0) * loc / (nLoc - 1) : cx);
+          if (maxX != null && fx > maxX) return;
           var fz = riverCenterZ(fx) - 330;
-          var dir = (idx % 2 === 0) ? 1 : -1;   // 右向き・左向きを交互にして隣と交差させる
+          var dir = side;   // 同じ場所から右向き・左向きの2発（V字）
           var fn = function () { burstArchMine(fx, fz, dir, rowOpt); };
-          var d = stagger ? idx * stagger : 0;
+          var d = stagger ? loc * stagger * 2 : 0;   // 2発は同時。場所ごとのずらしは従来の2基分
           if (d > 0.001) later(d, fn); else fn();
         })(i);
       }
@@ -5787,16 +5793,19 @@
       /* extraRight（ACT 4・ACT 6共通・ユーザー要望）：右端のさらに右へ同じ
          間隔で1基足し、同種の同時打ち上げを必ず偶数基・等間隔にする */
       var totalN = extraRight ? n + 1 : n;
-      for (var i = 0; i < totalN; i++) {
+      var span0 = cx - halfW, span1 = cx + halfW + (extraRight && n > 1 ? 2 * halfW / (n - 1) : 0);
+      var nLoc = (positions && positions.length) ? positions.length : Math.max(1, Math.ceil(totalN / 2));   // 2発セットを置く場所の数（等間隔）
+      for (var i = 0; i < nLoc * 2; i++) {
         (function (idx) {
-          var fx = (positions && positions.length) ? positions[idx % positions.length]
-                   : cx - halfW + (n > 1 ? (2 * halfW * idx / (n - 1)) : 0);   // positions 指定時（ACT 5）は赤印3か所からだけ上げる
-          if (maxX != null && fx > maxX) return;   // maxX 指定時はそれより右の基は打たない（ACT 5の右端の赤丸位置の除外用）
+          var loc = idx >> 1, side = (idx % 2 === 0) ? 1 : -1;
+          var fx = (positions && positions.length) ? positions[loc]
+                   : (nLoc > 1 ? span0 + (span1 - span0) * loc / (nLoc - 1) : cx);
+          if (maxX != null && fx > maxX) return;
           var fz = riverCenterZ(fx) - 330;
-          var dir = (idx % 2 === 0) ? 1 : -1;   // わずかな傾きの向きだけを交互にする（柱はほぼ垂直のまま）
-          var col = STEEP_ARCH_COLS[(idx + base) % STEEP_ARCH_COLS.length];
+          var dir = side;   // 同じ場所から左右へわずかに開く2本
+          var col = STEEP_ARCH_COLS[(loc + base) % STEEP_ARCH_COLS.length];
           var fn = function () { burstArchMine(fx, fz, dir, { color: col, steep: true }); };
-          var d = stagger ? idx * stagger : 0;
+          var d = stagger ? loc * stagger * 2 : 0;   // 2発は同時。場所ごとのずらしは従来の2基分
           if (d > 0.001) later(d, fn); else fn();
         })(i);
       }
@@ -5813,14 +5822,18 @@
       /* extraRight（ACT 4・ACT 6共通・ユーザー要望）：右端のさらに右へ同じ
          間隔で1基足し、同種の同時打ち上げを必ず偶数基・等間隔にする */
       var totalN = extraRight ? n + 1 : n;
-      for (var i = 0; i < totalN; i++) {
+      var span0 = cx - halfW, span1 = cx + halfW + (extraRight && n > 1 ? 2 * halfW / (n - 1) : 0);
+      var nLoc = (positions && positions.length) ? positions.length : Math.max(1, Math.ceil(totalN / 2));   // 2発セットを置く場所の数（等間隔）
+      for (var i = 0; i < nLoc * 2; i++) {
         (function (idx) {
-          var fx = (positions && positions.length) ? positions[idx % positions.length]
-                   : cx - halfW + (n > 1 ? (2 * halfW * idx / (n - 1)) : 0);   // positions 指定時（ACT 5）は赤印3か所からだけ上げる
-          if (maxX != null && fx > maxX) return;   // maxX 指定時はそれより右の基は打たない（ACT 5の右端の赤丸位置の除外用）
+          var loc = idx >> 1, side = (idx % 2 === 0) ? 1 : -1;
+          var fx = (positions && positions.length) ? positions[loc]
+                   : (nLoc > 1 ? span0 + (span1 - span0) * loc / (nLoc - 1) : cx);
+          if (maxX != null && fx > maxX) return;
+          fx += side * 12;   // 向きのない型は2基を少し離して並べる
           var fz = riverCenterZ(fx) - 330;
           var fn = function () { burstTrailFanArch(fx, fz, { palette: pal }); };
-          var d = stagger ? idx * stagger : 0;
+          var d = stagger ? loc * stagger * 2 : 0;   // 2発は同時。場所ごとのずらしは従来の2基分
           if (d > 0.001) later(d, fn); else fn();
         })(i);
       }
@@ -5879,14 +5892,16 @@
        一斉に開く（参考写真のクライマックス基部）。組ごとに外向きへ
        わずかに傾け、隣の組と放射が重なり合う密度にする */
     function burstRadialFanRow(cx, halfW, n, col, stagger) {
-      for (var i = 0; i < n; i++) {
+      var nLoc = Math.max(1, Math.ceil(n / 2));   // 2基セットを置く場所の数（等間隔）
+      for (var i = 0; i < nLoc * 2; i++) {
         (function (idx) {
-          var frac = n > 1 ? idx / (n - 1) : 0.5;
-          var fx = cx - halfW + 2 * halfW * frac;
+          var loc = idx >> 1, side = (idx % 2 === 0) ? 1 : -1;
+          var frac = nLoc > 1 ? loc / (nLoc - 1) : 0.5;
+          var fx = cx - halfW + 2 * halfW * frac + side * 14;
           var fz = riverCenterZ(fx) - 330;
           var tilt = (frac * 2 - 1) * 0.16;
           var fn = function () { burstRadialFan(fx, fz, { color: col, tilt: tilt }); };
-          var d = stagger ? idx * stagger : 0;
+          var d = stagger ? loc * stagger * 2 : 0;
           if (d > 0.001) later(d, fn); else fn();
         })(i);
       }
@@ -7784,7 +7799,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする。尾の明るさは頭玉と同値にそろえる（従来は尾だけ 2.1＋後端ほど減衰していたため、頭玉より先に薄れて見えなくなっていた。ユーザー追加指示）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える   // 尾の寿命は頭玉にそろえる（ユーザー追加指示）：出生遅延 bd を差し引くことで、尾も頭玉と同じ時刻（開花から HEAD_LIFE 秒）に同時に消える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える   // 尾の寿命は頭玉にそろえる（ユーザー追加指示）：出生遅延 bd を差し引くことで、尾も頭玉と同じ時刻（開花から HEAD_LIFE 秒）に同時に消える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);   // 尾の粒径も後端まで縮小させず（従来は位相ごとに 0.02 ずつ縮小）、頭玉が消えるまで尾の太さを保つ
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -7880,7 +7895,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -7975,7 +7990,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8071,7 +8086,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げ、ブルームでぼやけないようにする（No.74・76・77 と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8169,7 +8184,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8266,7 +8281,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8363,7 +8378,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8461,7 +8476,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -11871,7 +11886,7 @@
           (function (v) {
             at(T_(2.6 + v * 0.55), function () {
               S3.forEach(function (x, si) {
-                [-1, 0, 1].forEach(function (dir, di) { burstArchMine(x, mainZ(x), dir, { color: ARC[(v + si + di) % ARC.length], steep: true }); });
+                [-1, 1].forEach(function (dir, di) { burstArchMine(x, mainZ(x), dir, { color: ARC[(v + si + di) % ARC.length], steep: true }); });
               });
             });
           })(v);
@@ -13172,14 +13187,30 @@
               if (T < b.until - 1e-6) { pending.push({ t: b.until, fn: flush }); return; }   // 続けて上がっている間は待つ（ずらし打ちも1組とみなす）
               if (batch === b) batch = null;
               if (b.length < 3 || b.length % 2 === 0) return;   // 単独の1発はそのまま。同時に3発以上の奇数のときだけ1基足す
-              var last = b[b.length - 1].slice(), cx = 0;
-              b.forEach(function (a) { cx += a[0]; }); cx /= b.length;
-              var nx = 2 * cx - last[0];
-              if (Math.abs(nx - last[0]) < 30) nx = last[0] + (last[0] < 550 ? 70 : -70);
-              if (typeof last[1] === 'number' && typeof riverCenterZ === 'function' && Math.abs(last[1] - (riverCenterZ(last[0]) - 330)) < 1) last[1] = riverCenterZ(nx) - 330;
-              last[0] = nx;
-              if (dirIdx != null && typeof last[dirIdx] === 'number') last[dirIdx] = -last[dirIdx];
-              adding = true; try { if (window.__fxLog) window.__fxLog(name); orig.apply(null, last); } catch (e) {} adding = false;
+              /* 相方のいない1基を探し、その場所に相方を足して2発セットにする（ユーザー要望：
+                 向きのある型は同じ位置から逆向き＝V字、向きのない型はすぐ隣に並べる） */
+              var last = null, xsAll = b.map(function (a) { return a[0]; });
+              if (dirIdx != null) {
+                for (var i = 0; i < b.length && !last; i++) {
+                  var a = b[i], paired = false;
+                  for (var j = 0; j < b.length; j++) if (j !== i && Math.abs(b[j][0] - a[0]) < 40 && typeof b[j][dirIdx] === 'number' && typeof a[dirIdx] === 'number' && b[j][dirIdx] * a[dirIdx] < 0) { paired = true; break; }
+                  if (!paired) { last = a.slice(); if (typeof last[dirIdx] === 'number') last[dirIdx] = -last[dirIdx]; }
+                }
+              }
+              if (!last) {
+                var ord = b.map(function (a, k) { return k; }).sort(function (p, q) { return b[p][0] - b[q][0]; }), gaps = [], solo = -1;
+                for (var k = 0; k < ord.length; ) {
+                  if (k + 1 < ord.length && b[ord[k + 1]][0] - b[ord[k]][0] < 60) { gaps.push(b[ord[k + 1]][0] - b[ord[k]][0]); k += 2; }
+                  else { if (solo < 0) solo = ord[k]; k++; }
+                }
+                if (solo < 0) solo = ord[ord.length - 1];
+                var gp = gaps.length ? gaps.reduce(function (p, q) { return p + q; }, 0) / gaps.length : 24;
+                last = b[solo].slice();
+                var nx = last[0] + (last[0] < 550 ? gp : -gp);
+                if (typeof last[1] === 'number' && typeof riverCenterZ === 'function' && Math.abs(last[1] - (riverCenterZ(last[0]) - 330)) < 1) last[1] = riverCenterZ(nx) - 330;
+                last[0] = nx;
+              }
+              adding = true; try { if (window.__fxLog) window.__fxLog(name); if (window.__fxAdd) window.__fxAdd(name, b.length, last[0]); orig.apply(null, last); } catch (e) {} adding = false;
             };
             pending.push({ t: T + 0.35, fn: flush });
           }
