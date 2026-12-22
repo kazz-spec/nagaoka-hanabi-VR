@@ -11428,6 +11428,30 @@
         var dk = (Math.random() * (dj + 1)) | 0;
         var tmpD = typeDeck[dj]; typeDeck[dj] = typeDeck[dk]; typeDeck[dk] = tmpD;
       }
+      var R5 = 120;   // 5種類とも同じ大きさ（10号）
+      var FINALE5 = [
+        function (x, y, z, b, c) {   // ① 彩光菊：長い尾を引いて開き、最後に白く光る
+          burstSphere(x, y, z, { count: 1700, radius: R5, drag: 0.42, tReach: 2.4, life: 6.5, grav: 1.1, colors: [c], coreColor: WHITE, bright: 2.2, size: 1.2, ghosts: 5, trailStep: 0.045, bias: b, smokeTint: c });
+        },
+        function (x, y, z, b, c) {   // ② 二色牡丹：外は c、内側に別の色の芯（尾を引かない牡丹）
+          var c2 = FINALE100_COLORS[(FINALE100_COLORS.indexOf(c) + 4) % FINALE100_COLORS.length];
+          burstSphere(x, y, z, { count: 1500, radius: R5, drag: 0.5, tReach: 1.8, life: 4.2, grav: 0.9, colors: [c], coreColor: WHITE, bright: 2.4, size: 1.5, bias: b, smokeTint: c });
+          burstSphere(x, y, z, { count: 600, radius: R5 * 0.5, drag: 0.5, tReach: 1.6, life: 3.6, grav: 0.9, colors: [c2], bright: 2.4, size: 1.4, bias: b });
+        },
+        function (x, y, z, b, c) {   // ③ 三重芯菊：外・中・芯の三重の輪（外は c、中は金、芯は白）
+          burstSphere(x, y, z, { count: 1400, radius: R5, drag: 0.45, tReach: 2.2, life: 5.0, grav: 1.0, colors: [c], bright: 2.2, size: 1.3, ghosts: 3, trailStep: 0.045, bias: b, smokeTint: c });
+          burstSphere(x, y, z, { count: 700, radius: R5 * 0.66, drag: 0.45, tReach: 2.0, life: 4.4, grav: 1.0, colors: [GOLD], bright: 2.2, size: 1.2, bias: b });
+          burstSphere(x, y, z, { count: 350, radius: R5 * 0.33, drag: 0.45, tReach: 1.8, life: 3.8, grav: 1.0, colors: [WHITE], bright: 2.6, size: 1.2, bias: b });
+        },
+        function (x, y, z, b, c) {   // ④ 色先冠：黄金の冠が長く垂れ、先が c に変わる
+          burstSphere(x, y, z, { count: 1600, radius: R5, drag: 0.40, tReach: 2.6, life: 8.5, grav: 1.35, colors: [GOLD, c], coreColor: WHITE, bright: 2.0, size: 1.25, twinkle: 0.8, ghosts: 4, trailStep: 0.045, bias: b, smokeTint: GOLD });
+        },
+        function (x, y, z, b, c) {   // ⑤ 星屑点滅菊：c の菊が開いたあと、白い星屑がきらきら点滅して消える
+          burstSphere(x, y, z, { count: 1200, radius: R5, drag: 0.45, tReach: 2.2, life: 4.8, grav: 1.0, colors: [c], bright: 2.2, size: 1.3, ghosts: 3, trailStep: 0.045, bias: b, smokeTint: c });
+          burstSphere(x, y, z, { count: 900, radius: R5 * 0.95, drag: 0.55, tReach: 2.4, life: 6.5, grav: 0.8, colors: [WHITE, SILVER], bright: 2.4, size: 1.0, twinkle: 2.2, bias: b });
+        }
+      ];
+      var FINALE5_FN = function (x, y, z, b, c, kk) { FINALE5[kk % FINALE5.length](x, y, z, b, c); };
       var setStart = t0;
       for (var rd = 0; rd < SETS; rd++) {
         /* 玉種はセット単位でここで確定させる（第2セット以降は
@@ -11448,7 +11472,7 @@
              5発はバリエーション 0〜4 が1つずつ開く。色はバリエーション
              側で決まるため perShotColors は使わない */
           typeFn = finaleStippleKiku;
-          perShotColors = FINALE100_COLORS.slice(0, POSITIONS);   // 未使用（点描菊の色はバリエーションで決まる）
+          perShotColors = null;
         } else if (isFirstSet) {
           /* 第1セット＝赤頭玉の試用（ユーザー要望）：5発すべて赤頭玉に
              固定し、玉種統一ルールを色違い5パターンに置き換える。
@@ -11457,7 +11481,7 @@
              まで）が1つずつ、すべて異なるパターンで開く。色は
              パターン側で決まるため perShotColors は使わない */
           typeFn = function (x, y, z, b, c, v) { burstAkagashira(x, y, z, b, v); };
-          perShotColors = FINALE100_COLORS.slice(0, POSITIONS);   // 未使用（赤頭玉の色はパターンで決まる）
+          perShotColors = null;
         } else {
           typeFn = FINALE100_TYPES[typeDeck[rd - 1]];   // 山札から重複なしで1種ずつ配る（第1セットが山札を使わない分、添字を1つずらす。この種類は他のセットでは使わない）
           var pool = FINALE100_COLORS.slice();
@@ -11476,6 +11500,12 @@
             perShotColors.push(pool[ci]);
           }
         }
+        if (!perShotColors) {
+          var pl = FINALE100_COLORS.slice().sort(function () { return Math.random() - 0.5; }), uf = {};
+          perShotColors = [];
+          for (var pi2 = 0; pi2 < pl.length && perShotColors.length < POSITIONS; pi2++) { var fm = finaleColorFamily(pl[pi2]); if (uf[fm]) continue; uf[fm] = true; perShotColors.push(pl[pi2]); }
+        }
+        typeFn = FINALE5_FN;   // 全20セットとも新しい5種類（発順に1種ずつ）
         (function (sStart, tFn, pColors) {
           for (var k = 0; k < POSITIONS; k++) {
             (function (kk) {
@@ -11720,19 +11750,17 @@
           var it = TEST_CATALOG[n - 1];
           [0, 1].forEach(function (v) {
             var vy = (it.variantVy && it.variantVy[v] != null) ? it.variantVy[v] : (it.vy || 95);
-            fireShell(x, mainZ(x), vy, it.fuse || 3.05, it.variants[v], { drift: 0.6, tiltX: v ? 5 : -5, capExempt: true });
+            fireShell(x, mainZ(x), vy, it.fuse || 3.05, it.variants[v % it.variants.length], { drift: 0.6, tiltX: v ? 5 : -5, capExempt: true });
           });
         });
       }
       /* 「ラブラブファイヤー2026」（8月3日 No.33）：スターマインはそのままに、約3.5秒ごとに
          ハート型3種を順に2色1セットで混ぜ、最後は3種を並べて締める */
       function loveHearts(t, d) {
-        var types = [64, 65, 66], xs = [550, 330, 770, 450, 650, 250, 850], u = Math.max(14, d - 6) / 18;
-        for (var k = 0; k < 6; k++) {
-          heartPairAt(t + 0.8 + k * 3.5 * u, types[k % 3], xs[k % xs.length]);
-          if (k % 2 === 1) heartPairAt(t + 0.8 + k * 3.5 * u + 0.4, types[(k + 1) % 3], xs[(k + 3) % xs.length]);
-        }
-        heartPairAt(t + 0.8 + 6 * 3.5 * u, 64, 300); heartPairAt(t + 0.8 + 6 * 3.5 * u, 66, 550); heartPairAt(t + 0.8 + 6 * 3.5 * u, 65, 800);
+        /* 同じ種類の2セットを左右対称の2地点から同時に（ハート輪郭・ハート柳・ハート型ダイヤ・リング・地球・スマイル） */
+        var types = [64, 88, 65, 89, 66, 90], dx = [220, 300, 160, 260, 200, 320], n = 9, step = Math.max(14, d - 6) / n;
+        for (var k = 0; k < n; k++) { var ty = types[k % types.length]; heartPairAt(t + 0.8 + k * step, ty, 550 - dx[k % dx.length]); heartPairAt(t + 0.8 + k * step, ty, 550 + dx[k % dx.length]); }
+        heartPairAt(t + 0.8 + n * step, 64, 330); heartPairAt(t + 0.8 + n * step, 64, 770);   // 締め：ハート輪郭の2セット
       }
       /* 「水とともに」（8月3日・スペシャルスターマイン）：打ち上げは中央の1地点だけ。色は白・銀・青・水色だけ。
          時間とともに号数を上げ、開花の高さ・大きさとも徐々に大きくする（半径 約30m→約150m）。
@@ -11852,7 +11880,7 @@
             var it = cat(n);
             [0, 1].forEach(function (v) {
               var vy = (it.variantVy && it.variantVy[v] != null) ? it.variantVy[v] : (it.vy || 95);
-              fireShell(x, mainZ(x), vy, it.fuse || 3.05, it.variants[v], { drift: 0.6, tiltX: v ? 5 : -5, capExempt: true });
+              fireShell(x, mainZ(x), vy, it.fuse || 3.05, it.variants[v % it.variants.length], { drift: 0.6, tiltX: v ? 5 : -5, capExempt: true });
             });
           });
         }
