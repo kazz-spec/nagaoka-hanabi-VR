@@ -1915,6 +1915,7 @@
       '  float age = clamp(t / max(aLife, 0.001), 0.0, 1.0);',
       '  float fadeIn = smoothstep(0.0, 0.03, age);',
       '  float fade = pow(1.0 - age, 1.5);',
+      '  if (aFx.y < -0.5) fade = pow(clamp((aLife - t) / 2.5, 0.0, 1.0), 1.5);',   // そろって消える型：消滅時刻までの残り2.5秒で、頭玉も尾も一緒にゆっくり薄れる
       '  float flPh = fract(aSeed * 17.17 + aBirth * 0.731);',
       '  float flFr = 11.0 + flPh * 26.0;',                                  // 明滅の速さは粒ごとに違う
       '  float flRnd = fract(sin(dot(vec2(floor(uTime * flFr), aSeed * 127.1 + aBirth * 61.7), vec2(12.9898, 78.233))) * 43758.5453);',
@@ -7349,14 +7350,22 @@
        ・二次開花：牡丹の消滅時刻に、各頭の弾道を解いた到達位置で
          白い小球（半径約13m）が小さく破裂する（later で予約。
          位置計算は銀傘玉の小割と同じ弾道式） */
-    function burstBotanYanagi(x, y, z, bias) {
+    var BOTANYANAGI_PALS = [   // 牡丹の色2つ・芯・柳の頭・尾2色・二次開花の色
+      null,                                                                                                                          // 元：赤・白っぽい紫の尾
+      { pe: [[0.25, 0.45, 1.0], [0.40, 0.65, 1.0]], co: [0.70, 0.85, 1.0], hd: [0.30, 0.55, 1.0], ta: [0.80, 0.95, 1.0], tb: [0.62, 0.85, 1.0], po: [0.90, 0.97, 1.0] },   // 青・水色がかった白の尾
+      { pe: [[0.25, 1.0, 0.35], [0.55, 1.0, 0.30]], co: [0.75, 1.0, 0.65], hd: [0.35, 1.0, 0.40], ta: [1.0, 0.95, 0.70], tb: [0.95, 0.85, 0.55], po: [1.0, 1.0, 0.80] },   // 緑・淡い金の尾
+      { pe: [[0.70, 0.30, 1.0], [0.90, 0.45, 1.0]], co: [0.90, 0.75, 1.0], hd: [0.75, 0.35, 1.0], ta: [1.0, 0.80, 0.92], tb: [0.95, 0.66, 0.85], po: [1.0, 0.90, 1.0] },   // 紫・淡い桃の尾
+      { pe: [[1.0, 0.70, 0.20], [1.0, 0.82, 0.35]], co: [1.0, 0.92, 0.60], hd: [1.0, 0.72, 0.22], ta: [0.92, 0.92, 0.95], tb: [0.80, 0.82, 0.88], po: [1.0, 1.0, 1.0] }      // 金・銀白の尾
+    ];
+    function burstBotanYanagi(x, y, z, bias, v) {
+      var bp = BOTANYANAGI_PALS[((v | 0) % BOTANYANAGI_PALS.length + BOTANYANAGI_PALS.length) % BOTANYANAGI_PALS.length];
       var PEONY_T = 3.6 * 2.2 * SPARK_LIFE_SCALE;   // 牡丹の消滅時刻（開花からの秒数）＝柳の頭の寿命・二次開花の遅延
       /* 牡丹部：赤い尾なしの球。寿命同期で全粒が PEONY_T に消える */
       burstSphere(x, y, z, {
         count: 1500, radius: 65, drag: 0.52, tReach: 1.9, life: 3.6,
-        grav: 0.95, colors: [RED, [1.0, 0.30, 0.20]], coreColor: [1.0, 0.55, 0.45],
+        grav: 0.95, colors: bp ? bp.pe : [RED, [1.0, 0.30, 0.20]], coreColor: bp ? bp.co : [1.0, 0.55, 0.45],
         bright: 2.2, size: 1.55, twinkle: 0, ghosts: 0, syncLife: true,
-        bias: bias, smokeTint: RED
+        bias: bias, smokeTint: bp ? bp.pe[0] : RED
       });
       /* 柳部：30個の赤い頭玉＋白っぽい紫の長い尾。開く大きさは牡丹部と同じ半径65（直径130m） */
       var R = 65, K = 0.36, TR = 2.6;
@@ -7364,7 +7373,7 @@
       var vMax = R / dragF;
       var gravV = 1.5 * 0.09;                          // burstSphere の grav 換算（1.5）と同値
       var GHOSTS = 36, TSTEP = 0.05, GDECAY = 0.951;
-      var TAIL_A = [0.84, 0.80, 1.0], TAIL_B = [0.72, 0.64, 0.96];   // 白っぽい紫（尾の2色を軌跡コピーごとに交互に割り当てる）
+      var TAIL_A = bp ? bp.ta : [0.84, 0.80, 1.0], TAIL_B = bp ? bp.tb : [0.72, 0.64, 0.96], HEAD_C = bp ? bp.hd : RED;   // 白っぽい紫（尾の2色を軌跡コピーごとに交互に割り当てる）
       var GA = Math.PI * (3 - Math.sqrt(5));
       var heads = [];
       for (var hi = 0; hi < 30; hi++) {
@@ -7390,7 +7399,7 @@
         var p3 = j * 3, p4 = j * 4;
         sparkPool.pos[p3] = x; sparkPool.pos[p3 + 1] = y; sparkPool.pos[p3 + 2] = z;
         sparkPool.vel[p3] = hd.vx; sparkPool.vel[p3 + 1] = hd.vy; sparkPool.vel[p3 + 2] = hd.vz;
-        var c = phase === 0 ? RED : (phase % 2 === 1 ? TAIL_A : TAIL_B);   // 頭は赤、尾は白っぽい紫
+        var c = phase === 0 ? HEAD_C : (phase % 2 === 1 ? TAIL_A : TAIL_B);   // 頭は赤、尾は白っぽい紫（色違いは表の色）
         sparkPool.col[p3] = c[0]; sparkPool.col[p3 + 1] = c[1]; sparkPool.col[p3 + 2] = c[2];
         sparkPool.col2[p3] = c[0]; sparkPool.col2[p3 + 1] = c[1]; sparkPool.col2[p3 + 2] = c[2];
         sparkPool.col3[p3] = c[0]; sparkPool.col3[p3 + 1] = c[1]; sparkPool.col3[p3 + 2] = c[2];
@@ -7417,7 +7426,7 @@
           later(PEONY_T, function () {
             burstSphere(px, py, pz, {
               count: 90, radius: 13, drag: 0.5, tReach: 0.9, life: 1.7,
-              grav: 0.8, colors: [WHITE, [0.95, 0.93, 1.0]], coreColor: WHITE,
+              grav: 0.8, colors: bp ? [bp.po, WHITE] : [WHITE, [0.95, 0.93, 1.0]], coreColor: WHITE,
               bright: 2.3, size: 1.0, ghosts: 1, trailStep: 0.06,
               boomScale: 0.05   // 二次開花の破裂音は本体の下にごく小さく添える。煙は出さない（smokeTint なし）
             });
@@ -7736,7 +7745,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする。尾の明るさは頭玉と同値にそろえる（従来は尾だけ 2.1＋後端ほど減衰していたため、頭玉より先に薄れて見えなくなっていた。ユーザー追加指示）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える   // 尾の寿命は頭玉にそろえる（ユーザー追加指示）：出生遅延 bd を差し引くことで、尾も頭玉と同じ時刻（開花から HEAD_LIFE 秒）に同時に消える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える   // 尾の寿命は頭玉にそろえる（ユーザー追加指示）：出生遅延 bd を差し引くことで、尾も頭玉と同じ時刻（開花から HEAD_LIFE 秒）に同時に消える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);   // 尾の粒径も後端まで縮小させず（従来は位相ごとに 0.02 ずつ縮小）、頭玉が消えるまで尾の太さを保つ
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -7832,7 +7841,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -7927,7 +7936,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8023,7 +8032,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げ、ブルームでぼやけないようにする（No.74・76・77 と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8121,7 +8130,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8218,7 +8227,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8315,7 +8324,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8413,7 +8422,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd + (phase === 0 ? 0 : TAIL_PAD));
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -1;   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -10046,13 +10055,16 @@
       burstSphere(x, y, z, { count: 40, radius: 30, drag: 0.55, tReach: 1.1, life: 1.6, grav: 0.8,
         colors: [WHITE], coreColor: WHITE, bright: 2.3, size: 1.2, twinkle: 4.0, bias: bias, boomScale: 0.03 });   // 中心の白い火花
     }
-    function burstHenkaKasa(x, y, z, bias) {
+    var KASA_COLS = [null, [0.80, 0.62, 1.0], [1.0, 0.55, 0.18], [0.70, 1.0, 0.30], [0.45, 0.85, 1.0]];   // 元の白金・薄紫・オレンジ・黄緑・水色
+    function kasaLit(c, k) { return [Math.min(1, c[0] + (1 - c[0]) * k), Math.min(1, c[1] + (1 - c[1]) * k), Math.min(1, c[2] + (1 - c[2]) * k)]; }
+    function burstHenkaKasa(x, y, z, bias, v) {
+      var kc = KASA_COLS[((v | 0) % KASA_COLS.length + KASA_COLS.length) % KASA_COLS.length];
       /* ① オレンジの芯：開花の瞬間に強く光り、2秒ほどで消える */
       burstSphere(x, y, z, { count: 170, radius: 7, drag: 0.7, tReach: 0.4, life: 2.4, grav: 0.4,
         colors: [[1.0, 0.45, 0.12], [1.0, 0.62, 0.25]], coreColor: [1.0, 0.7, 0.35], bright: 3.2, size: 2.4, bias: bias, boomScale: 0.05 });
       /* ①→② 白金の太い筋：まっすぐ放射してから、強い重力で垂れて傘（くらげ）の形になる */
       burstSphere(x, y, z, { count: 48, radius: 70, drag: 0.8, tReach: 1.1, life: 4.8, grav: 9.0,
-        colors: [[1.0, 0.92, 0.72], [1.0, 0.84, 0.55]], coreColor: [1.0, 0.95, 0.8], bright: 2.6, size: 2.1,
+        colors: kc ? [kc, kasaLit(kc, 0.15)] : [[1.0, 0.92, 0.72], [1.0, 0.84, 0.55]], coreColor: kc ? kasaLit(kc, 0.3) : [1.0, 0.95, 0.8], bright: kc ? 1.9 : 2.6, size: 2.1,
         ghosts: 22, trailStep: 0.07, ghostDecay: 0.92, syncGhostDeath: true, bias: bias });
       /* ③ 銀の小割：傘が開ききった頃（約1.9秒後）に、傘のまわりで十数個がはぜる */
       for (var s = 0; s < 14; s++) {
@@ -10067,7 +10079,7 @@
       /* ④ 金の尾：小割の後、きらめく金の筋が幕のように垂れ落ちる */
       later(2.3, function () {
         burstSphere(x, y - 10, z, { count: 95, radius: 62, drag: 0.7, tReach: 0.9, life: 3.8, grav: 8.0,
-          colors: [[1.0, 0.74, 0.38], [1.0, 0.66, 0.30]], coreColor: [1.0, 0.8, 0.5], bright: 2.0, size: 1.3,
+          colors: kc ? [kc, kasaLit(kc, 0.2)] : [[1.0, 0.74, 0.38], [1.0, 0.66, 0.30]], coreColor: kc ? kasaLit(kc, 0.5) : [1.0, 0.8, 0.5], bright: 2.0, size: 1.3,
           ghosts: 10, trailStep: 0.08, ghostDecay: 0.88, twinkle: 2.2, syncGhostDeath: true, boomScale: 0.02 });
       });
     }
@@ -10117,9 +10129,10 @@
       var k = BURST_TINT; BURST_TINT = 'redTail';
       try { burstSanjakudama(x, y, z, bias); } finally { BURST_TINT = k; }
     }
-    var GINKAN_CORES = [[[1.0, 0.25, 0.55], [1.0, 0.45, 0.70]], [[0.65, 1.0, 0.25], [0.95, 0.95, 0.35]], [[0.35, 0.40, 1.0], [0.70, 0.35, 1.0]]];
+    var GINKAN_CORES = [[[1.0, 0.25, 0.55], [1.0, 0.45, 0.70]], [[0.65, 1.0, 0.25], [0.95, 0.95, 0.35]], [[0.35, 0.40, 1.0], [0.70, 0.35, 1.0]],
+                        [[0.35, 0.85, 1.0], [0.60, 0.95, 1.0]], [[1.0, 0.50, 0.12], [1.0, 0.66, 0.25]]];   // 桃・黄緑・青紫・水色・オレンジ
     function burstGinkanCore(x, y, z, bias, v) {
-      var core = GINKAN_CORES[((v | 0) % 3 + 3) % 3];
+      var core = GINKAN_CORES[((v | 0) % GINKAN_CORES.length + GINKAN_CORES.length) % GINKAN_CORES.length];
       burstSphere(x, y, z, { count: 120, radius: 125, drag: 0.40, tReach: 2.2, life: 5.2, grav: 3.4, noSmooth: true,   // 外：白銀の太い尾の弧（少なめ・長い尾）
         colors: [[0.98, 0.96, 0.92], [0.90, 0.92, 1.0]], coreColor: WHITE, bright: 2.2, size: 1.8,
         ghosts: 90, trailStep: 0.04, ghostDecay: 0.975, syncGhostDeath: true, bias: bias });
@@ -12256,7 +12269,10 @@
        白（または金）の小さな閃光が数百か所、パチパチと不規則に弾ける */
     var CRACKLE_VARIANTS = [
       { kiku: [GOLD_L, GOLD], flash: WHITE },
-      { kiku: [RED, ORANGE], flash: [1.0, 0.85, 0.45] }
+      { kiku: [RED, ORANGE], flash: [1.0, 0.85, 0.45] },
+      { kiku: [[0.30, 0.50, 1.0], [0.45, 0.75, 1.0]], flash: [0.85, 0.92, 1.0] },   // 青：はぜは青白
+      { kiku: [[0.30, 1.0, 0.40], [0.60, 1.0, 0.35]], flash: [0.95, 1.0, 0.80] },   // 緑：はぜは淡い黄緑
+      { kiku: [[0.70, 0.35, 1.0], [0.95, 0.45, 0.95]], flash: [1.0, 0.88, 1.0] }    // 紫：はぜは淡い桃
     ];
     function burstCrackle(x, y, z, bias, variant) {
       var v = CRACKLE_VARIANTS[(((variant | 0) % CRACKLE_VARIANTS.length) + CRACKLE_VARIANTS.length) % CRACKLE_VARIANTS.length];
@@ -12551,7 +12567,7 @@
         variants: [burstRokujuBotan] },
       /* No.71 牡丹柳：牡丹と柳の組み合わせ玉の新規追加（ユーザー要望・添付写真）。8号玉（開花直径130m・開花高度280m：vy 85.3／fuse 3.05 で fireShell の高度換算後の表示が約280mになる。ユーザー訂正指示）。中心から赤い牡丹（尾なし）が開き、同時に30個の赤い頭玉が白っぽい紫の長い尾を引いて柳状に開く。柳の開く大きさは牡丹と同じ直径約130mにそろえた（従来の直径約256mから変更）。柳の頭玉は牡丹の消滅（開花から約4.75秒）と同時に白く小さい球形に破裂し、その小球が消えるまでの全寿命は約8.5秒。色違いは無いので中央から1発だけ上げる。本編では「この空の花」「故郷はひとつ」へ組み込み済み（ユーザー要望） */
       { name: '牡丹柳', life: 8.5, size: '直径約130m', vy: 85.3, fuse: 3.05,
-        variants: [burstBotanYanagi] },
+        variants: [vOf(burstBotanYanagi, 0), vOf(burstBotanYanagi, 1), vOf(burstBotanYanagi, 2), vOf(burstBotanYanagi, 3), vOf(burstBotanYanagi, 4)] },   // 元の赤＋青・緑・紫・金
       /* No.72 グラデーション牡丹：10号玉の牡丹の新規追加（ユーザー要望・添付写真4点）。10号玉（開花直径150m・開花高度330m：vy 98／fuse 3.05 で fireShell の高度換算後の表示が約330mになる）。頭玉の色が球全体で虹色のグラデーションになっており、開きながらグラデーションの色相が回転して色が変化し、消滅前にはその時点の頭の色のまま点滅して消える（点滅のタイミングは頭玉ごとにランダムで一斉点滅にはせず、発光は点滅が進むほどだんだん暗くなる。ユーザー追加指示）。登玉は No.71 牡丹柳と同じ通常仕様（特別な opt は付けない）。色違いは無いので中央から1発だけ上げる。本編では「この空の花」「故郷はひとつ」へ組み込み済み（ユーザー要望） */
       { name: 'グラデーション牡丹', life: 5, size: '直径約150m', vy: 98, fuse: 3.05,
         variants: [burstGradientBotan] },
@@ -12646,7 +12662,7 @@
          なり（2枚目）、約1.9秒後に銀の小割が十数個はぜ（3枚目）、金の尾が幕のように垂れ落ちる（4枚目）。
          フェニックス第3部で使う */
       { name: '変化する傘玉', life: 6, size: '直径約140m', vy: 92, fuse: 2.9,
-        variants: [burstHenkaKasa] },
+        variants: [vOf(burstHenkaKasa, 0), vOf(burstHenkaKasa, 1), vOf(burstHenkaKasa, 2), vOf(burstHenkaKasa, 3), vOf(burstHenkaKasa, 4)] },   // 元の色＋薄紫・オレンジ・黄緑・水色
       /* No.98 橙の穂（10発セット）：ユーザー提供の写真3枚。小さな橙の穂が開き、垂れて曲がり、先で白い火花がはぜる。
          1発の開花で10個の穂が並んで開く */
       { name: '橙の穂（10発セット）', life: 4, size: '幅約300m', vy: 88, fuse: 3.0,
@@ -12657,7 +12673,7 @@
         variants: [burstSanjakudamaRedTail] },
       /* No.100 芯入り銀冠：ユーザー提供の写真。白銀の太い尾が大きく弧を描いて垂れ、中心に色の濃い芯。色違い3種（芯：桃・黄緑・青紫） */
       { name: '芯入り銀冠', life: 4.5, size: '直径約240m', vy: 98, fuse: 3.05,
-        variants: [vOf(burstGinkanCore, 0), vOf(burstGinkanCore, 1), vOf(burstGinkanCore, 2)] }
+        variants: [vOf(burstGinkanCore, 0), vOf(burstGinkanCore, 1), vOf(burstGinkanCore, 2), vOf(burstGinkanCore, 3), vOf(burstGinkanCore, 4)] }
     ];
 
     /* 1種類の打ち上げ（テストモード・スケジュール共通）。ov を省略すると
