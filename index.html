@@ -3384,6 +3384,7 @@
         var nx = ACTS[i + 1];
         return { start: actStartEff(i), total: (nx ? nx.start : a.start + 23) - a.start };
       }
+      var BLOOM_LEAD = 2.8;   // 演目の始まり（最初の打ち上げ）から最初の開花までの秒数：曲はここから始める（負の位置から予約すれば遅れて鳴る）
       function canonAct() {
         if (typeof actIndexAt !== 'function') return null;   // 8月2日・8月3日とも No.1 の演目（8月3日は演目名にも「カノン」）
         var i = actIndexAt(T); if (i < 0) return null;
@@ -3415,10 +3416,10 @@
           stop(pi === -1 ? (curPart === 4 ? 8 : 3) : (jumped ? 0.3 : 2.0));
           phxTailAt = null;
           curPart = pi;
-          if (pi === 100) startCanon(Math.max(0, T - ca.start), ca.total);
-          else if (pi === 200) startTrack(arrangeTenchijin(tj.total), Math.max(0, T - tj.start));
-          else if (pi === 300) startTrack(arrangeTaiga(tg.total), Math.max(0, T - tg.start));
-          else if (sg) { startTrack(arrangeSong(SONGS[sg.id], sg.total), Math.max(0, T - sg.start)); if (partGain && SONGS[sg.id].gain) partGain.gain.value = SONGS[sg.id].gain; }
+          if (pi === 100) startCanon(T - ca.start - BLOOM_LEAD, ca.total);
+          else if (pi === 200) startTrack(arrangeTenchijin(tj.total), T - tj.start - BLOOM_LEAD);
+          else if (pi === 300) startTrack(arrangeTaiga(tg.total), T - tg.start - BLOOM_LEAD);
+          else if (sg) { startTrack(arrangeSong(SONGS[sg.id], sg.total), T - sg.start - BLOOM_LEAD); if (partGain && SONGS[sg.id].gain) partGain.gain.value = SONGS[sg.id].gain; }
           else if (pi >= 0) start(pi, Math.max(0, effT() - partDisp(p) - (pi === 3 && phx3Shift ? phx3Shift : 0)));
         }
       }
@@ -11983,7 +11984,11 @@
       for (var e = 0; e < events.length; e++) { var a = actOfTime(events[e].t); if (a >= 0 && events[e].t > ACT_EVT_LAST[a]) ACT_EVT_LAST[a] = events[e].t; }
     })();
     function actStartEff(i) { return ACTS[i].start + (i <= 0 ? 0 : (ACT_OFF[i] == null ? Infinity : ACT_OFF[i])); }
-    function effT() { var k = actIndexAt(T); return T - (k > 0 && ACT_OFF[k] != null ? ACT_OFF[k] : 0); }
+    function effT() {
+      var k = actIndexAt(T), e = T - (k > 0 && ACT_OFF[k] != null ? ACT_OFF[k] : 0);
+      if (k >= 0 && k + 1 < ACTS.length) e = Math.min(e, ACTS[k + 1].start - 0.01);   // 次の演目が始まるまでは、この演目の予定の終わりで止める
+      return e;
+    }
     function actGateOpen(ai) {   // 演目 ai の開始を許すか（前の演目の花火が消えて3秒経ったら、そこを開始時刻にする）
       if (ai <= 0 || ACT_OFF[ai] != null) return true;
       if (T < actScanAt) return false;
@@ -12800,12 +12805,13 @@
           var evT = evN.t;
           var evA = actOfTime(evT);
           if (evA > 0 && ACT_OFF[evA] == null && !actGateOpen(evA)) break;   // 前の演目の花火が消えて3秒経つまで次の演目を始めない
+          var evT0 = evT;   // 予定時刻（第3部などの時間帯の判定はこれで行う）
           if (evA > 0) evT += ACT_OFF[evA];
-          if (evT >= PHX3_T0 && evT < PHX3_T1) {   // 第3部「不死鳥の飛翔」のイベントはゲート解放後にずらして実行する
+          if (evT0 >= PHX3_T0 && evT0 < PHX3_T1) {   // 第3部「不死鳥の飛翔」のイベントはゲート解放後にずらして実行する
             if (phx3Shift === null) break;           // 未解放の間は第3部以降を実行しない（後続の演目は時刻も後なので影響しない）
             evT += phx3Shift;
           }
-          if (evT >= TENCHI_T0 && evT < TENCHI_T1) {   // 天地人のイベントはゲート解放後にずらして実行する
+          if (evT0 >= TENCHI_T0 && evT0 < TENCHI_T1) {   // 天地人のイベントはゲート解放後にずらして実行する
             if (tenchiShift === null) break;           // 未解放の間は天地人以降を実行しない（後続の演目は時刻も後なので影響しない）
             evT += tenchiShift;
           }
@@ -13067,6 +13073,42 @@
       camera.lookAt(tgt);
     }
     window.addEventListener('gamepadconnected', function () { gpHintShown = false; });
+    (function evenGroundFx() {
+      var adding = false;
+      function wrap(orig, dirIdx, name) {
+        var batch = null;
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          var r = orig.apply(this, args);
+          if (adding) return r;
+          if (window.__fxLog) window.__fxLog(name);
+          if (!batch) {
+            batch = [];
+            var b = batch;
+            var flush = function () {
+              if (T < b.until - 1e-6) { pending.push({ t: b.until, fn: flush }); return; }   // 続けて上がっている間は待つ（ずらし打ちも1組とみなす）
+              if (batch === b) batch = null;
+              if (b.length < 3 || b.length % 2 === 0) return;   // 単独の1発はそのまま。同時に3発以上の奇数のときだけ1基足す
+              var last = b[b.length - 1].slice(), cx = 0;
+              b.forEach(function (a) { cx += a[0]; }); cx /= b.length;
+              var nx = 2 * cx - last[0];
+              if (Math.abs(nx - last[0]) < 30) nx = last[0] + (last[0] < 550 ? 70 : -70);
+              if (typeof last[1] === 'number' && typeof riverCenterZ === 'function' && Math.abs(last[1] - (riverCenterZ(last[0]) - 330)) < 1) last[1] = riverCenterZ(nx) - 330;
+              last[0] = nx;
+              if (dirIdx != null && typeof last[dirIdx] === 'number') last[dirIdx] = -last[dirIdx];
+              adding = true; try { if (window.__fxLog) window.__fxLog(name); orig.apply(null, last); } catch (e) {} adding = false;
+            };
+            pending.push({ t: T + 0.35, fn: flush });
+          }
+          batch.until = T + 0.35;
+          batch.push(args);
+          return r;
+        };
+      }
+      burstFanMine = wrap(burstFanMine, null, 'burstFanMine'); burstCrossMine = wrap(burstCrossMine, 2, 'burstCrossMine'); burstArchMine = wrap(burstArchMine, 2, 'burstArchMine');
+      burstFanArch = wrap(burstFanArch, null, 'burstFanArch'); burstTrailArch = wrap(burstTrailArch, 2, 'burstTrailArch'); burstTrailFanArch = wrap(burstTrailFanArch, null, 'burstTrailFanArch');
+      burstRadialFan = wrap(burstRadialFan, null, 'burstRadialFan'); phxGerb = wrap(phxGerb, null, 'phxGerb');
+    })();
     function goView(name) {
       panLockPos = null;
       panPending.yaw = 0; panPending.pitch = 0;   // 視点切替でパンの追いつきは打ち切る
