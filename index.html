@@ -13453,7 +13453,22 @@
           return orig.apply(this, arguments);
         };
       }
-      burstTierLow = swapAir(burstTierLow); burstLayered = swapAir(burstLayered); burstSenrin = swapAir(burstSenrin); burstKowariMure = swapAir(burstKowariMure);
+      burstTierLow = swapAir(burstTierLow); burstSenrin = swapAir(burstSenrin); burstKowariMure = swapAir(burstKowariMure);
+      /* 多層玉・先色多層菊（写真の赤＋金の二重の菊）は出現が多いので、メインの演目（白菊・ナイアガラ＆正三尺玉・正三尺玉・
+         フェニックス・尺玉100連発）以外のすべての演目で約半分を新しい花火（No.101〜105・No.108）に入れ替える（ユーザー要望） */
+      NEW_AIR.push(function (x, y, z, b) { burstWanYanagi10(x, y, z, b, (Math.random() * 5) | 0); });
+      function inNonMain() { if (testMode || typeof actIndexAt !== 'function') return false; var a = ACTS[actIndexAt(T)]; return !!(a && !/^(shiragiku|act2|act5|phx|f100)$/.test(a.kind)); }
+      function swapLayer(orig) {
+        return function (x, y, z, b) {
+          if (!busy && inNonMain() && Math.random() < 0.55) {
+            busy = true;
+            try { NEW_AIR[(Math.random() * NEW_AIR.length) | 0](x, y, z, b); } finally { busy = false; }
+            return;
+          }
+          return orig.apply(this, arguments);
+        };
+      }
+      burstLayered = swapLayer(burstLayered); burstTipLayered = swapLayer(burstTipLayered);
       /* 尾引き扇アーチ：0.5秒ごとの組で同じ型にそろえ、右側（中央より右）は左右逆の色並びにして左右対称に */
       var oTFA = burstTrailFanArch, lastKey = -1, lastPick = null;
       burstTrailFanArch = function (x, z, opt) {
