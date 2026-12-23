@@ -13190,13 +13190,13 @@
             if (phx3Shift === null) break;           // 未解放の間は第3部以降を実行しない（後続の演目は時刻も後なので影響しない）
             evT += phx3Shift;
           }
-          if (evT0 >= PHX3_T1 && evT0 < 470 + SH.phx) {   // 第4部・第5部：第3部の花火がすべて消えてから2秒後に始める
+          if (evT0 >= PHX3_T1 && evA >= 0 && ACTS[evA] && ACTS[evA].kind === 'phx') {   // 第4部・第5部：第3部の花火がすべて消えてから2秒後に始める（フェニックスの演目の中だけ）
             if (phx4Shift === null) {
               if (T < phx4ScanAt) break;
               phx4ScanAt = T + 0.5;
               var base4 = PHX3_T1 + (evA > 0 && ACT_OFF[evA] != null ? ACT_OFF[evA] : 0);
               if (!allFireworksGone() && T < base4 + 60) break;
-              phx4Shift = Math.max(0, Math.min(60, T + 2 - base4));
+              phx4Shift = Math.max(0, Math.min(phx3Shift != null && phx3Shift > 0 ? 45 : 30, T + 2 - base4));   // 途中の時刻へ飛んだときに過大にならないよう上限を設ける
             }
             evT += phx4Shift;
           }
