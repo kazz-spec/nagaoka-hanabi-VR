@@ -12629,7 +12629,7 @@
       /* No.35 扇マイン：標準（赤→橙→金）・白・金・橋の色扇5色 */
       { name: '扇マイン', ground: true, life: 2.5, height: '約110m', size: '幅約120m',
         variants: [fanVar(undefined), fanVar({ color: [1.0, 0.98, 0.94] }), fanVar({ color: [1.0, 0.76, 0.34] })].concat(
-          BRIDGE_FAN_COLS.map(function (c) { return fanVar({ color: c }); })).concat([fanVar({ color: [0.35, 1.0, 0.45] })]) },   // ＋緑
+          BRIDGE_FAN_COLS.map(function (c) { return fanVar({ color: c }); })).concat([fanVar({ color: [0.35, 1.0, 0.45] }), fanVar({ color: [1.0, 0.18, 0.12] })]) },   // ＋緑・赤（計10色）
       /* No.36 交差扇：3色 */
       { name: '交差扇', ground: true, life: 3, height: '約90m', size: '幅約210m',
         variants: [[1.0, 0.88, 0.55], [1.0, 0.85, 0.50], [1.0, 0.95, 0.88]].map(function (c) { return crossVar(c); }) },
