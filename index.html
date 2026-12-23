@@ -13247,6 +13247,8 @@
       })(),   // 大手大橋：長生橋プリセットの沿橋構図を大手大橋（X=1100）で再現。橋の端付近から橋軸に沿って斜めに見渡し、下に川面と反射、上空に打ち上げ場方面の花火が入る
       bridge: { pos: [128, 30, 238],    tgt: [-30, 95, -120] }
     };
+    VIEWS.bridgeL = { pos: [BRIDGE_ENDS[0][0][0] + 20, 30, BRIDGE_ENDS[0][0][1] - 45], tgt: [BRIDGE_ENDS[1100][0][0], 90, BRIDGE_ENDS[1100][0][1] - 40] };   // 長生橋の左岸側から大手大橋の方向
+    VIEWS.oteL = { pos: [BRIDGE_ENDS[1100][0][0] - 20, 30, BRIDGE_ENDS[1100][0][1] - 45], tgt: [BRIDGE_ENDS[0][0][0], 90, BRIDGE_ENDS[0][0][1] - 40] };   // 大手大橋の左岸側から長生橋の方向
     var camAnim = null;
     /* 自動カメラ：堤防天端の上をゆっくり移動しながら、視線は
        「今メインの花火が上がっている方」へ常時ゆっくり合わせる。
@@ -13604,7 +13606,7 @@
         return;
       }
       autoMode = false;
-      var v = VIEWS[name];
+      var v = VIEWS[(AUTO_BANK === 'left' && (name === 'bridge' || name === 'ote')) ? name + 'L' : name];   // 左岸のときは左岸側のたもとから
       if (!v) return;
       camAnim = {
         t: 0, dur: 1.5,
