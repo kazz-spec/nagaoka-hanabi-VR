@@ -10232,6 +10232,7 @@
       var k = BURST_TINT; BURST_TINT = 'redTail';
       try { burstSanjakudama(x, y, z, bias); } finally { BURST_TINT = k; }
     }
+    var SILVER_RISE = { trailColor: [0.86, 0.89, 0.97], shellColor: [0.92, 0.94, 1.0] };   // No.101〜105：のぼり玉と尾を銀色に（ユーザー要望）
     var KOWARI_YANAGI_COLS = [RED, [0.25, 0.45, 1.0], PURPLE, GOLD_L, [0.20, 0.95, 0.72], ORANGE, [1.0, 0.42, 0.72]];   // 赤・青・紫・金・青緑・オレンジ・ピンク
     function burstKowariYanagi(x, y, z, bias, v) {
       var c0 = KOWARI_YANAGI_COLS[((v | 0) % KOWARI_YANAGI_COLS.length + KOWARI_YANAGI_COLS.length) % KOWARI_YANAGI_COLS.length];
@@ -10319,10 +10320,21 @@
       var NH = 48, GH = 110, STEP = 0.04, LIFE = 6.0, K = 0.36, GV = 0.42, SPD = 92, FREEZE = 4.6;   // No.74 と同じ作り：尾は頭の通り道全体（減衰なし）で放物線を描く
       var bx = bias ? bias.x : 0, by = bias ? bias.y : 0, bz = bias ? bias.z : 0;
       var heads = [], GA = Math.PI * (3 - Math.sqrt(5)), az0 = Math.random() * Math.PI * 2;
+      /* 開花全体を観客席（カメラ）のほうへランダムに20〜50°傾ける（ユーザー要望：花がカメラ方向を向く感じ）。
+         上向きの軸を、カメラへの水平方向（左右±25°の幅）へ倒す（ロドリゲスの回転） */
+      var cdx = camera.position.x - x, cdz = camera.position.z - z, cl = Math.hypot(cdx, cdz) || 1;
+      var ph0 = Math.atan2(cdx / cl, cdz / cl) + (Math.random() - 0.5) * 0.87, ta = (20 + Math.random() * 30) * Math.PI / 180;
+      var kx = Math.cos(ph0), kz = -Math.sin(ph0), ct = Math.cos(ta), st = Math.sin(ta);   // 回転軸＝上向き×倒す方向（水平）
+      function wanTilt(v) {
+        var kv = kx * v[0] + kz * v[2], cx = -kz * v[1], cy = kz * v[0] - kx * v[2], cz = kx * v[1];   // k×v（k=(kx,0,kz)）
+        v[0] = v[0] * ct + cx * st + kx * kv * (1 - ct); v[1] = v[1] * ct + cy * st; v[2] = v[2] * ct + cz * st + kz * kv * (1 - ct);
+      }
       for (var i = 0; i < NH; i++) {   // 仰角 −10°〜80° の範囲に均等に（下へは向けず、上と横へ＝伏せたお椀）
-        var f = (i + 0.5) / NH, el = (Math.random() * 25) * Math.PI / 180, az = az0 + GA * i;   // 垂直から65〜90°（水平から上向き0〜25°）のランダム（ユーザー要望）   // 仰角8〜50°（No.74 のように水平より上向きに飛び出し、放物線を描いて垂れる）。方位は黄金角で均等に
+        var f = (i + 0.5) / NH, el = (8 + 42 * f) * Math.PI / 180, az = az0 + GA * i;   // 仰角8〜50°（ユーザー要望で元に戻した）   // 仰角8〜50°（No.74 のように水平より上向きに飛び出し、放物線を描いて垂れる）。方位は黄金角で均等に
         var sp = SPD * (0.96 + Math.random() * 0.08);
-        heads.push({ vx: Math.cos(el) * Math.cos(az) * sp + bx, vy: Math.sin(el) * sp + by, vz: Math.cos(el) * Math.sin(az) * sp + bz, seed: Math.random() });
+        var hv = [Math.cos(el) * Math.cos(az) * sp, Math.sin(el) * sp, Math.cos(el) * Math.sin(az) * sp];
+        wanTilt(hv);
+        heads.push({ vx: hv[0] + bx, vy: hv[1] + by, vz: hv[2] + bz, seed: Math.random() });
       }
       var cnt = 0;
       sparkPool.spawn(NH * (1 + GH), function (j) {
@@ -12907,17 +12919,17 @@
       { name: '芯入り銀冠', life: 4.5, size: '直径約240m', vy: 98, fuse: 3.05,
         variants: [vOf(burstGinkanCore, 0), vOf(burstGinkanCore, 1), vOf(burstGinkanCore, 2), vOf(burstGinkanCore, 3), vOf(burstGinkanCore, 4)] },
       /* No.101 小割柳：36個の小割が全方向へ飛び、それぞれ外側やや下向きに柳の長い尾を引いて垂れる（ユーザー提供の写真）。色違い6種 */
-      { name: '小割柳', life: 5, size: '直径約240m', vy: 98, fuse: 3.05,
+      { name: '小割柳', life: 5, size: '直径約240m', vy: 98, fuse: 3.05, opt: SILVER_RISE,
         variants: [0, 1, 2, 3, 4, 5, 6].map(function (k) { return vOf(burstKowariYanagi, k); }) },
       /* No.102 小割菊：No.101 と同じ36個の小割が、それぞれ小さな菊のように全方向へ放射状に開く（ユーザー提供の写真）。色違い7種 */
-      { name: '小割菊', life: 4, size: '直径約240m', vy: 98, fuse: 3.05,
+      { name: '小割菊', life: 4, size: '直径約240m', vy: 98, fuse: 3.05, opt: SILVER_RISE,
         variants: [0, 1, 2, 3, 4, 5, 6].map(function (k) { return vOf(burstKowariKiku, k); }) },
       /* No.103 小割柳（彩）：No.101 の小割ごとに色が違う型（7色を巡らせる） */
-      { name: '小割柳（彩）', life: 5, size: '直径約240m', vy: 98, fuse: 3.05, variants: [burstKowariYanagiMix] },
+      { name: '小割柳（彩）', life: 5, size: '直径約240m', vy: 98, fuse: 3.05, opt: SILVER_RISE, variants: [burstKowariYanagiMix] },
       /* No.104 小割菊（彩）：No.102 の小割ごとに色が違う型（7色を巡らせる） */
-      { name: '小割菊（彩）', life: 4, size: '直径約240m', vy: 98, fuse: 3.05, variants: [burstKowariKikuMix] },
+      { name: '小割菊（彩）', life: 4, size: '直径約240m', vy: 98, fuse: 3.05, opt: SILVER_RISE, variants: [burstKowariKikuMix] },
       /* No.105 椀型柳・芯菊：白金の柳がお椀を伏せたように開いて垂れ下がり、芯に小さな菊（ユーザー提供の写真）。芯の色違い5種 */
-      { name: '椀型柳・芯菊', life: 5.5, size: '直径約220m', vy: 98, fuse: 3.05,
+      { name: '椀型柳・芯菊', life: 5.5, size: '直径約220m', vy: 98, fuse: 3.05, opt: SILVER_RISE,
         variants: [0, 1, 2, 3, 4].map(function (k) { return vOf(burstWanYanagi, k); }) }
     ];
 
