@@ -10308,11 +10308,11 @@
                      [[0.20, 0.95, 0.72], [0.45, 1.0, 0.80]], [[1.0, 0.55, 0.18], [1.0, 0.70, 0.30]]];   // ピンク・青・青紫・青緑・オレンジ
     function burstWanYanagi(x, y, z, bias, v) {
       var core = WAN_CORES[((v | 0) % WAN_CORES.length + WAN_CORES.length) % WAN_CORES.length];
-      var NH = 64, GH = 60, STEP = 0.035, LIFE = 6.0, K = 0.45, GV = 0.7, SPD = 100;
+      var NH = 48, GH = 110, STEP = 0.04, LIFE = 6.0, K = 0.36, GV = 0.42, SPD = 92, FREEZE = 4.6;   // No.74 と同じ作り：尾は頭の通り道全体（減衰なし）で放物線を描く
       var bx = bias ? bias.x : 0, by = bias ? bias.y : 0, bz = bias ? bias.z : 0;
       var heads = [], GA = Math.PI * (3 - Math.sqrt(5)), az0 = Math.random() * Math.PI * 2;
       for (var i = 0; i < NH; i++) {   // 仰角 −10°〜80° の範囲に均等に（下へは向けず、上と横へ＝伏せたお椀）
-        var f = (i + 0.5) / NH, el = (-10 + 90 * Math.sqrt(f)) * Math.PI / 180, az = az0 + GA * i;   // 方位は黄金角で均等に
+        var f = (i + 0.5) / NH, el = (8 + 42 * f) * Math.PI / 180, az = az0 + GA * i;   // 仰角8〜50°（No.74 のように水平より上向きに飛び出し、放物線を描いて垂れる）。方位は黄金角で均等に
         var sp = SPD * (0.96 + Math.random() * 0.08);
         heads.push({ vx: Math.cos(el) * Math.cos(az) * sp + bx, vy: Math.sin(el) * sp + by, vz: Math.cos(el) * Math.sin(az) * sp + bz, seed: Math.random() });
       }
@@ -10324,13 +10324,14 @@
         var c = ph === 0 ? [1.0, 0.97, 0.90] : [0.95, 0.82, 0.58];   // 頭は白く明るく、尾は淡い金
         sparkPool.col[p3] = c[0]; sparkPool.col[p3 + 1] = c[1]; sparkPool.col[p3 + 2] = c[2];
         sparkPool.misc[p4] = K; sparkPool.misc[p4 + 1] = GV; sparkPool.misc[p4 + 2] = 0;
-        sparkPool.misc[p4 + 3] = ph === 0 ? 2.6 : 1.5 * Math.pow(0.975, ph);
+        sparkPool.misc[p4 + 3] = ph === 0 ? 2.2 : 1.05;   // 尾は減衰させず、頭玉まで同じ明るさの線にする
         sparkPool.birth[j] = T + bd; sparkPool.life[j] = Math.max(0.05, LIFE - bd);   // 尾も頭と同時に消える
-        sparkPool.size[j] = (ph === 0 ? 2.4 : 1.5) * (0.85 + hd.seed * 0.3); sparkPool.seed[j] = hd.seed;
+        sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, FREEZE - bd));   // No.74 と同じ：垂れきった所で形を止め、頭玉と尾が一緒に薄れて消える
+        sparkPool.size[j] = (ph === 0 ? 2.5 : 1.7) * (0.85 + hd.seed * 0.3); sparkPool.seed[j] = hd.seed;
         cnt++;
       });
-      burstSphere(x, y, z, { count: 1100, radius: 36, drag: 0.55, tReach: 1.4, life: 4.0, grav: 0.5,   // 芯：小さく密な菊
-        colors: core, coreColor: WHITE, bright: 2.7, size: 1.4, ghosts: 2, trailStep: 0.04, bias: bias, boomScale: 0.1 });
+      burstSphere(x, y, z, { count: 1400, radius: 48, drag: 0.55, tReach: 1.4, life: 4.0, grav: 0.5,   // 芯：小さく密な菊
+        colors: core, coreColor: WHITE, bright: 3.0, size: 1.5, ghosts: 2, trailStep: 0.04, bias: bias, boomScale: 0.1 });
       Audio3D.boom(x, y, z, 110, 1);
     }
     var GINKAN_CORES = [[[1.0, 0.25, 0.55], [1.0, 0.45, 0.70]], [[0.65, 1.0, 0.25], [0.95, 0.95, 0.35]], [[0.35, 0.40, 1.0], [0.70, 0.35, 1.0]],
