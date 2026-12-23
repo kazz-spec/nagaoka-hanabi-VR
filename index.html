@@ -12652,7 +12652,7 @@
         variants: [vOf(burstGanpuku, 8)] },
       /* No.63 尾引き扇アーチ：No.41 尾引きアーチの派生（ユーザー要望）。1つの基部から尾引きアーチが扇形に7本出る。色は尾引きアーチと同じグラデーション5種（頭銀・尾銀の銀一色は色違いではなく新規花火 No.86 として独立。ユーザー訂正指示） */
       { name: '尾引き扇アーチ', ground: true, life: 6.5, height: '約90m', size: '幅約180m',
-        variants: TRAIL_ARCH_PALETTES.map(function (p) { return trailFanVar(p); }) },
+        variants: TRAIL_ARCH_PALETTES.slice(0, 5).concat([[RED, PINK, WHITE]]).map(function (p) { return trailFanVar(p); }) },   // ＋赤→ピンク→白
       /* No.64 ハート輪郭：写真1のようにハートの輪郭を描く型。青は6号玉（開花直径100m・開花高度220m：vy 86.7／fuse 3.05）、赤は1号小さい5号玉（直径80m・高度190m：vy 76.9／fuse 3.05。色違いごとの初速は variantVy で指定し、launchTestItem 側で切り替える）。色違いは赤・青の2色で、テストでは色違いを別々の位置に並べず、同地点（中央）からセットで打ち上げ、2発の打ち上げ角度を左右に5°ずつ傾ける（heartSet。launchTestItem 側で処理）。頭玉は消える寸前にチカチカ発光する（消滅前発光。輪郭の頭・背後の放射層とも） */
       { name: 'ハート輪郭', life: 7, size: '赤 幅約80m・高さ約71m／青 幅約100m・高さ約89m', vy: 86.7, fuse: 3.05, heartSet: true, variantVy: [76.9, 86.7],
         variants: [0, 1].map(function (i) { return vOf(burstHeartOutline, i); }) },
