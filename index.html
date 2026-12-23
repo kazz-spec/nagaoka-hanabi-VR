@@ -10226,8 +10226,18 @@
     }
     var KOWARI_YANAGI_COLS = [RED, [0.25, 0.45, 1.0], PURPLE, GOLD_L, [0.20, 0.95, 0.72], ORANGE, [1.0, 0.42, 0.72]];   // 赤・青・紫・金・青緑・オレンジ・ピンク
     function burstKowariYanagi(x, y, z, bias, v) {
-      var col = KOWARI_YANAGI_COLS[((v | 0) % KOWARI_YANAGI_COLS.length + KOWARI_YANAGI_COLS.length) % KOWARI_YANAGI_COLS.length];
-      var N = 36, K1 = 1.2, T1 = 0.9, G1 = 0.3, R1 = 72;
+      var c0 = KOWARI_YANAGI_COLS[((v | 0) % KOWARI_YANAGI_COLS.length + KOWARI_YANAGI_COLS.length) % KOWARI_YANAGI_COLS.length];
+      burstKowariCore(x, y, z, bias, function () { return c0; }, false);
+    }
+    function burstKowariKiku(x, y, z, bias, v) {        // No.102：小割がそれぞれ小さな菊のように全方向へ放射状に開く
+      var c0 = KOWARI_YANAGI_COLS[((v | 0) % KOWARI_YANAGI_COLS.length + KOWARI_YANAGI_COLS.length) % KOWARI_YANAGI_COLS.length];
+      burstKowariCore(x, y, z, bias, function () { return c0; }, true);
+    }
+    function kowariMixCol(si) { return KOWARI_YANAGI_COLS[(si * 3) % KOWARI_YANAGI_COLS.length]; }   // 隣どうしが別の色になるよう7色を巡らせる
+    function burstKowariYanagiMix(x, y, z, bias) { burstKowariCore(x, y, z, bias, kowariMixCol, false); }   // No.103：No.101 の小割ごとに色が違う型
+    function burstKowariKikuMix(x, y, z, bias) { burstKowariCore(x, y, z, bias, kowariMixCol, true); }       // No.104：No.102 の小割ごとに色が違う型
+    function burstKowariCore(x, y, z, bias, colOf, kiku) {
+      var N = 36, K1 = 1.2, T1 = 0.9, G1 = 0.3, R1 = kiku ? 100 : 72;   // 菊型は小割どうしが重ならないよう広く散らす
       var dF = (1 - Math.exp(-K1 * T1)) / K1, sp1 = R1 / dF;
       var GA = Math.PI * (3 - Math.sqrt(5)), dirs = [];
       for (var i = 0; i < N; i++) {   // 36方向を球面に均等に（フィボナッチ球）
@@ -10248,7 +10258,7 @@
       });
       /* 0.9秒後、それぞれの小割が外側やや下向きに弾け、長い尾を引いて垂れる */
       later(T1, function () {
-        var STARS = Math.max(12, Math.round(18 * Q * DYNQ)), GH = 20, cnt = 0, total = N * STARS * (1 + GH);
+        var STARS = Math.max(12, Math.round((kiku ? 26 : 18) * Q * DYNQ)), GH = 20, cnt = 0, total = N * STARS * (1 + GH);
         var cur = null, sx = 0, sy = 0, sz = 0;
         sparkPool.spawn(total, function (j) {
           var per = STARS * (1 + GH), si = (cnt / per) | 0, ph = cnt % (1 + GH);
@@ -10259,6 +10269,7 @@
             cur = { ax: ax / al, ay: ay / al, az: az / al };
             var px = -cur.az, pz = cur.ax, pl = Math.hypot(px, pz) || 1; cur.px = px / pl; cur.pz = pz / pl;
             cur.qx = cur.ay * cur.pz; cur.qy = cur.az * cur.px - cur.ax * cur.pz; cur.qz = -cur.ay * cur.px;
+            cur.col = colOf(si);
           }
           if (ph === 0) {   // 星1つ：軸のまわり半角約30°の円錐
             var t2 = Math.random() * Math.PI * 2, cone = 0.35 + Math.sqrt(Math.random()) * 1.0,   // 半角20〜78°：中心から広く開く
@@ -10267,16 +10278,24 @@
             cur.dy = cur.ay * c + s * (cur.qy * Math.sin(t2));
             cur.dz = cur.az * c + s * (cur.pz * Math.cos(t2) + cur.qz * Math.sin(t2));
             cur.sp = 40 + Math.random() * 10; cur.life = 3.8 + Math.random() * 0.6; cur.seed = Math.random();
+            if (kiku) {   // 菊型：全方向へ均等に、勢いよく放射して止まり、少しだけ垂れる
+              var uu = Math.random() * 2 - 1, th3 = Math.random() * Math.PI * 2, ss = Math.sqrt(1 - uu * uu);
+              cur.dx = ss * Math.cos(th3); cur.dy = uu; cur.dz = ss * Math.sin(th3);
+              cur.sp = 46 + Math.random() * 6; cur.life = 2.6 + Math.random() * 0.4;
+            }
           }
           var p3 = j * 3, p4 = j * 4;
           sparkPool.pos[p3] = sx; sparkPool.pos[p3 + 1] = sy; sparkPool.pos[p3 + 2] = sz;
           sparkPool.vel[p3] = cur.dx * cur.sp; sparkPool.vel[p3 + 1] = cur.dy * cur.sp; sparkPool.vel[p3 + 2] = cur.dz * cur.sp;
-          var w = ph === 0 ? 1.0 : 0.9;
+          var col = cur.col, w = ph === 0 ? 1.0 : 0.9;
+          if (kiku && ph === 0) col = [col[0] * 0.6 + 0.4, col[1] * 0.6 + 0.4, col[2] * 0.6 + 0.4];   // 菊型の頭は白みを帯びる（写真のように中心が白く、外が色）
           sparkPool.col[p3] = col[0] * w; sparkPool.col[p3 + 1] = col[1] * w; sparkPool.col[p3 + 2] = col[2] * w;
-          sparkPool.misc[p4] = 0.6; sparkPool.misc[p4 + 1] = 1.7; sparkPool.misc[p4 + 2] = 0;   // 抵抗と強めの重力で、広く開いてから柳のように長く垂れ下がる
+          sparkPool.misc[p4] = kiku ? 0.95 : 0.6; sparkPool.misc[p4 + 1] = kiku ? 0.5 : 1.7; sparkPool.misc[p4 + 2] = 0;   // 抵抗と強めの重力で、広く開いてから柳のように長く垂れ下がる
           sparkPool.misc[p4 + 3] = (ph === 0 ? 2.3 : 1.8 * Math.pow(0.955, ph));
-          sparkPool.birth[j] = T + ph * 0.045;
-          sparkPool.life[j] = Math.max(0.05, cur.life - ph * 0.045);   // 尾も頭と同時に消える
+          var stp = kiku ? 0.025 : 0.045;
+          if (kiku && ph > 16) { sparkPool.life[j] = 0; sparkPool.birth[j] = -1e7; cnt++; return; }   // 菊型は尾を短く
+          sparkPool.birth[j] = T + ph * stp;
+          sparkPool.life[j] = Math.max(0.05, cur.life - ph * stp);   // 尾も頭と同時に消える
           sparkPool.size[j] = (ph === 0 ? 1.7 : 1.3) * (0.85 + cur.seed * 0.3);
           sparkPool.seed[j] = cur.seed;
           cnt++;
@@ -12167,6 +12186,8 @@
           at(t + 63, function () { [380, 550, 720].forEach(function (x) { burstTrailArch(x, mainZ(x), 1, { palette: TRAIL_ARCH_PALETTES[2] }); burstTrailArch(x, mainZ(x), -1, { palette: TRAIL_ARCH_PALETTES[2] }); }); });
           catShot(t + 67, 100, 420); catShot(t + 67.4, 100, 680); catShot(t + 68, 100, 550);
           catShot(t + 74, 101, 380); catShot(t + 74, 101, 720);   // No.101 小割柳
+          catShot(t + 79, 102, 380); catShot(t + 79, 102, 720);   // No.102 小割菊
+          catShot(t + 84, 103, 380); catShot(t + 84, 104, 720);   // No.103・104（彩）
         }
       });
     })();
@@ -12848,7 +12869,14 @@
         variants: [vOf(burstGinkanCore, 0), vOf(burstGinkanCore, 1), vOf(burstGinkanCore, 2), vOf(burstGinkanCore, 3), vOf(burstGinkanCore, 4)] },
       /* No.101 小割柳：36個の小割が全方向へ飛び、それぞれ外側やや下向きに柳の長い尾を引いて垂れる（ユーザー提供の写真）。色違い6種 */
       { name: '小割柳', life: 5, size: '直径約240m', vy: 98, fuse: 3.05,
-        variants: [0, 1, 2, 3, 4, 5, 6].map(function (k) { return vOf(burstKowariYanagi, k); }) }
+        variants: [0, 1, 2, 3, 4, 5, 6].map(function (k) { return vOf(burstKowariYanagi, k); }) },
+      /* No.102 小割菊：No.101 と同じ36個の小割が、それぞれ小さな菊のように全方向へ放射状に開く（ユーザー提供の写真）。色違い7種 */
+      { name: '小割菊', life: 4, size: '直径約240m', vy: 98, fuse: 3.05,
+        variants: [0, 1, 2, 3, 4, 5, 6].map(function (k) { return vOf(burstKowariKiku, k); }) },
+      /* No.103 小割柳（彩）：No.101 の小割ごとに色が違う型（7色を巡らせる） */
+      { name: '小割柳（彩）', life: 5, size: '直径約240m', vy: 98, fuse: 3.05, variants: [burstKowariYanagiMix] },
+      /* No.104 小割菊（彩）：No.102 の小割ごとに色が違う型（7色を巡らせる） */
+      { name: '小割菊（彩）', life: 4, size: '直径約240m', vy: 98, fuse: 3.05, variants: [burstKowariKikuMix] }
     ];
 
     /* 1種類の打ち上げ（テストモード・スケジュール共通）。ov を省略すると
