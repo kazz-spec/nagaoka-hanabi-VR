@@ -5732,13 +5732,19 @@
       }
       var RAYS = 7, HEADS = 3, ghosts = 48, total = RAYS * HEADS * (1 + ghosts);
       var cnt = 0;
-      var dx = 0, dy = 0, dz = 0, spd = 0, lifeJ = 0, seedJ = 0, warm = 1, apexJ = 2.1;
+      var dx = 0, dy = 0, dz = 0, spd = 0, lifeJ = 0, seedJ = 0, warm = 1, apexJ = 2.1, rayPal = null;
       sparkPool.spawn(total, function (j) {
         var phase = cnt % (1 + ghosts);
         if (phase === 0) {
           var headIdx = (cnt / (1 + ghosts)) | 0;
           var ray = (headIdx / HEADS) | 0;
           var u = (ray / (RAYS - 1)) * 2 - 1;   // 扇の中の位置：-1（左端）..+1（右端）
+          if (opt.rayGrad) {   // 尾を1本ずつ色分け：左端の色 → 右端の色へ段階的に
+            var gq = (u + 1) / 2, ga = opt.rayGrad[0], gb = opt.rayGrad[1];
+            var rc = [ga[0] + (gb[0] - ga[0]) * gq, ga[1] + (gb[1] - ga[1]) * gq, ga[2] + (gb[2] - ga[2]) * gq];
+            var dm = 0.55;   // 白く飛ばないよう明るさを抑える
+            rayPal = [[rc[0] * dm, rc[1] * dm, rc[2] * dm], [rc[0] * dm, rc[1] * dm, rc[2] * dm], [(rc[0] + (1 - rc[0]) * 0.2) * dm, (rc[1] + (1 - rc[1]) * 0.2) * dm, (rc[2] + (1 - rc[2]) * 0.2) * dm]];
+          }
           var ang = u * 0.85 + (Math.random() - 0.5) * 0.03;   // 扇の全幅は垂直から約±49°（尾引きアーチの傾きと一致）
           spd = 70 * (1 - Math.abs(u) * 0.05) + (Math.random() - 0.5) * 6;   // 初速は尾引きアーチと同じ70、外側ほどわずかに落とす
           if (opt.half) spd *= 0.65;   // opt.half（ACT 2の橋上連続シーケンス用・ユーザー追加指示）：約1/2サイズにする（アーチマインと同じ換算）
@@ -5771,9 +5777,10 @@
         sparkPool.vel[p3] = dx * spd;
         sparkPool.vel[p3 + 1] = dy * spd;
         sparkPool.vel[p3 + 2] = dz * spd;
-        sparkPool.col[p3] = pal[0][0] * warm; sparkPool.col[p3 + 1] = pal[0][1] * warm; sparkPool.col[p3 + 2] = pal[0][2] * warm;
-        sparkPool.col2[p3] = pal[1][0] * warm; sparkPool.col2[p3 + 1] = pal[1][1] * warm; sparkPool.col2[p3 + 2] = pal[1][2] * warm;
-        sparkPool.col3[p3] = pal[2][0] * warm; sparkPool.col3[p3 + 1] = pal[2][1] * warm; sparkPool.col3[p3 + 2] = pal[2][2] * warm;
+        var pl2 = rayPal || pal;
+        sparkPool.col[p3] = pl2[0][0] * warm; sparkPool.col[p3 + 1] = pl2[0][1] * warm; sparkPool.col[p3 + 2] = pl2[0][2] * warm;
+        sparkPool.col2[p3] = pl2[1][0] * warm; sparkPool.col2[p3 + 1] = pl2[1][1] * warm; sparkPool.col2[p3 + 2] = pl2[1][2] * warm;
+        sparkPool.col3[p3] = pl2[2][0] * warm; sparkPool.col3[p3 + 1] = pl2[2][1] * warm; sparkPool.col3[p3 + 2] = pl2[2][2] * warm;
         /* フェード開始は頂点の1.0秒後（尾が残る）、色の進行は
            頂点までの時間で割る（尾引きアーチと同じ） */
         sparkPool.arch[p2] = apexJ + 1.0;
@@ -12238,6 +12245,7 @@
           catShot(t + 74, 101, 380); catShot(t + 74, 101, 720);   // No.101 小割柳
           catShot(t + 79, 102, 380); catShot(t + 79, 102, 720);   // No.102 小割菊
           catShot(t + 84, 103, 380); catShot(t + 84, 104, 720);   // No.103・104（彩）
+          at(t + 96, function () { var it = TEST_CATALOG[105]; it.variants[0](420, mainZ(420)); it.variants[1](680, mainZ(680)); });   // No.106（左右対称の2色違い）
           catShot(t + 90, 105, 330); catShot(t + 90, 105, 550); catShot(t + 90, 105, 770); catShot(t + 90, 105, 990);   // No.105
         }
       });
@@ -12930,7 +12938,10 @@
       { name: '小割菊（彩）', life: 4, size: '直径約240m', vy: 98, fuse: 3.05, opt: SILVER_RISE, variants: [burstKowariKikuMix] },
       /* No.105 椀型柳・芯菊：白金の柳がお椀を伏せたように開いて垂れ下がり、芯に小さな菊（ユーザー提供の写真）。芯の色違い5種 */
       { name: '椀型柳・芯菊', life: 5.5, size: '直径約220m', vy: 98, fuse: 3.05, opt: SILVER_RISE,
-        variants: [0, 1, 2, 3, 4].map(function (k) { return vOf(burstWanYanagi, k); }) }
+        variants: [0, 1, 2, 3, 4].map(function (k) { return vOf(burstWanYanagi, k); }) },
+      /* No.106 尾引き扇アーチ（淡色グラデーション）：No.63 の尾7本を1本ずつ、淡いピンク→淡い青（左右逆も）に色分け */
+      { name: '尾引き扇アーチ（淡色グラデーション）', ground: true, life: 6.5, height: '約90m', size: '幅約180m',
+        variants: [[[1.0, 0.55, 0.78], [0.50, 0.72, 1.0]], [[0.50, 0.72, 1.0], [1.0, 0.55, 0.78]]].map(function (g) { return function (x, z) { burstTrailFanArch(x, z, { rayGrad: g }); }; }) }
     ];
 
     /* 1種類の打ち上げ（テストモード・スケジュール共通）。ov を省略すると
