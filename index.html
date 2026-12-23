@@ -13271,6 +13271,7 @@
        飛ぶこともない。ユーザーがドラッグ／ズーム操作したら
        自動は一時解除される */
     var autoMode = false;
+    var NAGAOKA_STATION = [-388 * (836 / 1100), 30, 1793];   // 長岡駅（PLATEAU 建築物の位置を実寸へ）
     var AUTO_BANK = 'right';   // 自動カメラが移動する堤防：right＝右岸（初期設定）／left＝左岸
     try { if (localStorage.getItem('hanabi.bank') === 'left') AUTO_BANK = 'left'; } catch (e) {}
     var AUTO_CAM_Y = 20;          // 自動カメラの固定高度（20m）。場面によらず上げ下げしない
@@ -13329,6 +13330,7 @@
         sx += b.x * bw; sy += b.y * bw; sz += b.z * bw; sw += bw;
       }
       if (sw > 0) return { x: sx / sw, y: sy / sw, z: sz / sw, tau: 3.0 };
+      if (AUTO_BANK === 'left') return { x: NAGAOKA_STATION[0], y: NAGAOKA_STATION[1], z: NAGAOKA_STATION[2], tau: 3.0 };   // 左岸：打ち上げの合間は長岡駅を見る
       var tx = px * 0.5 + 150;
       return { x: tx, y: 185, z: riverCenterZ(tx) - 330, tau: 3.0 };
     }
@@ -13339,9 +13341,12 @@
          カメラ位置（autoCamPos）はこの経路点へ指数平滑で寄せるため、
          定常状態では経路点と同速＝約5.56m/s で進み、端の反転時だけ
          平滑の分だけ緩やかに向きを変える */
+      var mnX = AUTO_MIN_X, mxX = AUTO_MAX_X;
+      if (AUTO_BANK === 'left') { mnX = BRIDGE_ENDS[0][0][0] + 20; mxX = BRIDGE_ENDS[1100][0][0] + 20; }   // 左岸：長生橋の下流20m〜大手大橋の下流20m（左岸側の橋のたもとから）
       autoX += autoDir * AUTO_SPEED * dt;
-      if (autoX > AUTO_MAX_X) { autoX = AUTO_MAX_X - (autoX - AUTO_MAX_X); autoDir = -1; }
-      else if (autoX < AUTO_MIN_X) { autoX = AUTO_MIN_X + (AUTO_MIN_X - autoX); autoDir = 1; }
+      if (autoX < mnX - 50 || autoX > mxX + 50) autoX = Math.max(mnX, Math.min(mxX, autoX));   // 岸を切り替えた直後は範囲の中へ
+      if (autoX > mxX) { autoX = mxX - (autoX - mxX); autoDir = -1; }
+      else if (autoX < mnX) { autoX = mnX + (mnX - autoX); autoDir = 1; }
       var px = autoX;
       var pz = AUTO_BANK === 'left' ? riverCenterZ(px) - riverHL(px) - 48 : riverCenterZ(px) + riverHR(px) + 48;   // 左岸のときは左岸堤防の天端の10m川寄り   // 右岸堤防の天端（法尻から58m）の10m川寄り。川幅に合わせて変わる   // 経路の線（天端から10m川寄り）も川の蛇行に沿う
       var k = 1 - Math.exp(-dt * 0.45);             // 経路へゆっくり寄せるだけ（急な移動なし）
