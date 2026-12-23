@@ -12149,7 +12149,7 @@
         S3.forEach(function (x) { catShot(T_(8.6), 90, x); });   // ③ No.90 スマイルを3地点で同時
         for (var r = 0; r < 6; r++) catShot(T_(11.0 + r * 0.8), r % 2 ? 13 : 15, S3[r % 3]);   // ④ No.15 小割群れ・No.13 千輪の段の連発
         catShot(T_(16.0), 12, 550);                               // ⑤ No.12 千輪
-        catShot(T_(17.6), 84, 550, 116);                          // ⑥ No.84 正三尺玉カラフル小割群れ（開花高度は本番の正三尺玉と同じ約600m）
+        at(T_(17.6), function () { var it = TEST_CATALOG[83], o = { capExempt: true }; if (it.opt) for (var k in it.opt) o[k] = it.opt[k]; fireShell(BAR_X, BAR_Z, 116, 4.7, it.variants[0], o); });   // 正三尺玉3連発と同じ地点から                          // ⑥ No.84 正三尺玉カラフル小割群れ（開花高度は本番の正三尺玉と同じ約600m）
       }
       /* タイトルの言葉から色のテーマを決める（上から順に最初に当てはまったもの）。
          SM_THEMES：0 青／1 桃・赤／2 虹の段／3 金・白／4 真紅／5 多色／6 緑・水色 */
