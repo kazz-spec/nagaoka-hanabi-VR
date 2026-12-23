@@ -10320,10 +10320,10 @@
       var NH = 48, GH = 110, STEP = 0.04, LIFE = 6.0, K = 0.36, GV = 0.42, SPD = 92, FREEZE = 4.6;   // No.74 と同じ作り：尾は頭の通り道全体（減衰なし）で放物線を描く
       var bx = bias ? bias.x : 0, by = bias ? bias.y : 0, bz = bias ? bias.z : 0;
       var heads = [], GA = Math.PI * (3 - Math.sqrt(5)), az0 = Math.random() * Math.PI * 2;
-      /* 開花全体を観客席（カメラ）のほうへランダムに20〜50°傾ける（ユーザー要望：花がカメラ方向を向く感じ）。
+      /* 開花全体を観客席（カメラ）のほうへランダムに20〜80°傾ける（ユーザー要望：花がカメラ方向を向く感じ）。
          上向きの軸を、カメラへの水平方向（左右±25°の幅）へ倒す（ロドリゲスの回転） */
       var cdx = camera.position.x - x, cdz = camera.position.z - z, cl = Math.hypot(cdx, cdz) || 1;
-      var ph0 = Math.atan2(cdx / cl, cdz / cl) + (Math.random() - 0.5) * 0.87, ta = (20 + Math.random() * 30) * Math.PI / 180;
+      var ph0 = Math.atan2(cdx / cl, cdz / cl) + (Math.random() - 0.5) * 0.87, ta = (20 + Math.random() * 60) * Math.PI / 180;   // 20〜80°（ユーザー要望）
       var kx = Math.cos(ph0), kz = -Math.sin(ph0), ct = Math.cos(ta), st = Math.sin(ta);   // 回転軸＝上向き×倒す方向（水平）
       function wanTilt(v) {
         var kv = kx * v[0] + kz * v[2], cx = -kz * v[1], cy = kz * v[0] - kx * v[2], cz = kx * v[1];   // k×v（k=(kx,0,kz)）
