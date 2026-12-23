@@ -6252,6 +6252,10 @@
            pal, opt.delay0 + Math.random() * opt.delaySpan);
       }
     }
+    var GANPUKU_B_PAL = null;   // No.55 の色違い：[中心側の色, 外側の色]
+    var GANPUKU_B_PALS = [[[1.0, 0.45, 0.72], [1.0, 0.12, 0.10]], [[0.25, 0.45, 1.0], [0.70, 0.30, 1.0]],
+                          [[1.0, 0.95, 0.30], [0.20, 0.95, 0.72]], [[0.90, 0.92, 0.98], [0.40, 0.85, 1.0]]];   // ピンク→赤・青→紫・黄色→青緑・銀→水色
+    function ganpukuBVar(k) { return function (x, y, z, b) { GANPUKU_B_PAL = GANPUKU_B_PALS[k]; try { burstGanpuku(x, y, z, b, 1); } finally { GANPUKU_B_PAL = null; } }; }
     function burstGanpuku(x, y, z, bias, variant, scale) {
       var vi = (((variant || 0) % 9) + 9) % 9;
       var scG = (scale != null) ? scale : 1;   // 開花の大きさの倍率（フェニックス第5段だけ 130/150＝8号相当を指定する。それ以外は従来どおり1）
@@ -6296,6 +6300,10 @@
             sparkPool.pos[p3] = x; sparkPool.pos[p3 + 1] = y; sparkPool.pos[p3 + 2] = z;
             sparkPool.vel[p3] = vx; sparkPool.vel[p3 + 1] = vy; sparkPool.vel[p3 + 2] = bz;
             var cc = phase % 3 === 2 ? [0.82, 0.87, 0.95] : [1.0, 0.99, 0.97];   // 白銀にわずかに青みを混ぜる
+            if (GANPUKU_B_PAL) {   // 色違い：外側（頭）＝後の色 → 中心側（尾の根元）＝前の色へ段階的に
+              var gk = Math.min(1, phase / GH), gi = GANPUKU_B_PAL[0], go = GANPUKU_B_PAL[1];
+              cc = [go[0] + (gi[0] - go[0]) * gk, go[1] + (gi[1] - go[1]) * gk, go[2] + (gi[2] - go[2]) * gk];
+            }
             sparkPool.col[p3] = cc[0]; sparkPool.col[p3 + 1] = cc[1]; sparkPool.col[p3 + 2] = cc[2];
             sparkPool.col2[p3] = cc[0]; sparkPool.col2[p3 + 1] = cc[1]; sparkPool.col2[p3 + 2] = cc[2];
             sparkPool.col3[p3] = cc[0]; sparkPool.col3[p3 + 1] = cc[1]; sparkPool.col3[p3 + 2] = cc[2];
@@ -6321,7 +6329,7 @@
         }
         burstSphere(x, y, z, {
           count: 260, radius: 15 * scG, drag: 0.5, tReach: 1.0, life: 3.2,
-          grav: 0.7, colors: [WHITE, SILVER], coreColor: WHITE,
+          grav: 0.7, colors: GANPUKU_B_PAL ? [GANPUKU_B_PAL[0], WHITE] : [WHITE, SILVER], coreColor: WHITE,
           bright: 2.4, size: 1.3, ghosts: 2, trailStep: 0.06, bias: bias, boomScale: 0.05, endBlink: 3
         });
         Audio3D.boom(x, y, z, R, 1);
@@ -12747,7 +12755,7 @@
       { name: '眼福尺玉A', life: 8, size: '直径約200m',
         variants: [vOf(burstGanpuku, 0)] },
       { name: '眼福尺玉B', life: 7, size: '直径約196m',
-        variants: [vOf(burstGanpuku, 1)] },
+        variants: [vOf(burstGanpuku, 1), ganpukuBVar(0), ganpukuBVar(1), ganpukuBVar(2), ganpukuBVar(3)] },   // 元の白銀＋中心→外の色変化4種
       { name: '眼福尺玉C', life: 6.5, size: '直径約188m',
         variants: [vOf(burstGanpuku, 2)] },
       { name: '眼福尺玉D', life: 6, size: '直径約208m',
