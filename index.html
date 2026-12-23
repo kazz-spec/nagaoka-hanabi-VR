@@ -10277,11 +10277,11 @@
             cur.dx = cur.ax * c + s * (cur.px * Math.cos(t2) + cur.qx * Math.sin(t2));
             cur.dy = cur.ay * c + s * (cur.qy * Math.sin(t2));
             cur.dz = cur.az * c + s * (cur.pz * Math.cos(t2) + cur.qz * Math.sin(t2));
-            cur.sp = 40 + Math.random() * 10; cur.life = (3.8 + Math.random() * 0.6) / 3;   // 寿命は1/3（ユーザー要望） cur.seed = Math.random();
+            cur.sp = (40 + Math.random() * 10) / 2; cur.life = (3.8 + Math.random() * 0.6) / 2; cur.seed = Math.random();   // 寿命は元の1/2・弾ける速さは1/2（ユーザー要望）
             if (kiku) {   // 菊型：全方向へ均等に、勢いよく放射して止まり、少しだけ垂れる
               var uu = Math.random() * 2 - 1, th3 = Math.random() * Math.PI * 2, ss = Math.sqrt(1 - uu * uu);
               cur.dx = ss * Math.cos(th3); cur.dy = uu; cur.dz = ss * Math.sin(th3);
-              cur.sp = 46 + Math.random() * 6; cur.life = (2.6 + Math.random() * 0.4) / 3;
+              cur.sp = (46 + Math.random() * 6) / 2; cur.life = (2.6 + Math.random() * 0.4) / 2;
             }
           }
           var p3 = j * 3, p4 = j * 4;
@@ -10330,7 +10330,7 @@
         sparkPool.size[j] = (ph === 0 ? 2.5 : 1.7) * (0.85 + hd.seed * 0.3); sparkPool.seed[j] = hd.seed;
         cnt++;
       });
-      burstSphere(x, y, z, { count: 1400, radius: 48, drag: 0.55, tReach: 1.4, life: 4.0, grav: 0.5,   // 芯：小さく密な菊
+      burstSphere(x, y, z, { count: 700, radius: 24, drag: 0.55, tReach: 1.4, life: 4.0, grav: 0.5,   // 芯（大きさはユーザー要望で1/2）：小さく密な菊
         colors: core, coreColor: WHITE, bright: 3.0, size: 1.5, ghosts: 2, trailStep: 0.04, bias: bias, boomScale: 0.1 });
       Audio3D.boom(x, y, z, 110, 1);
     }
