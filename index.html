@@ -3066,7 +3066,7 @@
         }
         var e;
         if (pi === 0) {   // 導入
-          e = addTheme([P1, P2], 0, 54, 1.5, 'flute', 0.10, { padVol: 0.035, padLp: 800 });
+          e = addTheme([P1, P2, P4], 0, 54, 1.5, 'flute', 0.10, { padVol: 0.035, padLp: 800 });   // 展開の曲の開始（約51秒）まで旋律を続ける
           ev.push({ s: e, fn: function (t) { pad('I', 0, t, 40, 0.03, 700); } });
         } else if (pi === 1) {   // 展開
           e = addTheme([P1, P2, P3, P4], 0, 60, 0.5, 'horn', 0.11, { padVol: 0.05, padLp: 1300, harp: 0.05 });
@@ -3491,7 +3491,7 @@
           else if (typeof pi === 'string' && pi.indexOf('song:yakusoku:') === 0) startSample(T - sg.start - BLOOM_LEAD + REC.riv.lead, 'riv');   // サプライズ花火   // 天地人：ユーザーのオリジナル曲を再構成した録音
           else if (pi === 300) startTrack(arrangeTaiga(tg.total), T - tg.start - BLOOM_LEAD);
           else if (sg) { startTrack(arrangeSong(SONGS[sg.id], sg.total), T - sg.start - BLOOM_LEAD); if (partGain && SONGS[sg.id].gain) partGain.gain.value = SONGS[sg.id].gain; }
-          else if (pi >= 0) start(pi, Math.max(0, effT() - partDisp(p) - (pi === 3 && phx3Shift ? phx3Shift : 0)));
+          else if (pi >= 0) start(pi, Math.max(0, effT() - partDisp(p) - (pi === 3 && phx4Shift ? phx4Shift : 0)));
         }
       }
       function fadeOut(sec) {   // いま鳴っている曲を sec 秒かけて静かに消す（曲の予約は続けるが音量は0へ）
@@ -9526,6 +9526,7 @@
     var phx62Fired = false;      // 第5段の No.62 が打ち上がったか（ジャンプ等で未発射のまま第3部の時間帯へ入った場合の判定用）
     var phx3GoneAt = -1;         // No.62 の完全消滅を実検知した時刻（-1＝未検知）
     var phx3Shift = null;        // 第3部の開始ずらし量（秒。null＝ゲート未解放）
+    var phx4Shift = null, phx4ScanAt = 0;   // 第4部以降の開始ずらし量（null＝第3部の花火の消滅待ち）
     var phx3ScanAt = 0;          // 消滅検知スキャンの次回実施時刻（間引き用）
     function phx62Gone() {   // 第5段の No.62（10発すべて）が完全に消滅したか
       var w0 = Infinity, w1 = -Infinity, any62 = false;
@@ -10546,15 +10547,15 @@
          ランダムに変える。phxPattern で上限・確率間引き・爆裂追加の
          対象外とし、各回の10発すべてを必ず上げる */
       for (var yk = 0; yk < 3; yk++) {
-        at(T0 + 24.4 + yk * 2.0, function () {
+        at(T0 + 24.4 + yk * 2.0, (function (ykk) { return function () {
           for (var yi = 0; yi < 10; yi++) {
             var yx = PHX_X0 + yi * (PHX_W / 9);
             var yz = riverCenterZ(yx) - 330;
             var yvy = 95 + (Math.random() * 2 - 1) * 15 / (1.3 * 3.05);   // 開花高さ ±15m（高度換算：高さの差＝1.3×fuse×vyの差）
-            fireShell(yx, yz, yvy, 3.05, function (x, y, z, b) { burstYashi(x, y, z, b, 10); },
+            fireShell(yx, yz, yvy, 3.05, [function (x, y, z, b) { burstYashi(x, y, z, b, 10); }, burstWhiteYashi, burstSenrinYashi][ykk],   // 10発同時は回ごとに別の種類（ユーザー要望）
               { drift: 1.0, phxPattern: true, tiltX: (Math.random() * 2 - 1) * 5, trailDieAtBurst: true });   // 射角 ±5°以内ランダム／登玉の尾は開花時に消滅（ユーザー要望）
           }
-        });
+        }; })(yk));
       }
       /* 開幕第5段：第4段の椰子3連続の2秒後に、No.54・43・44・
          56・45・57・46・78・58・47・59・48・60・49・61・62 の順番で
@@ -10614,6 +10615,7 @@
         function (x, y, z, b) { burstGanpuku(x, y, z, b, 7, PHX5_SCALE); },    // No.61 眼福尺玉H（2号下げ）
         function (x, y, z, b) { burstGanpuku(x, y, z, b, 8, PHX5_SCALE); }     // No.62 眼福尺玉I（2号下げ）
       ];
+      PHX5_SEQ = PHX5_SEQ.slice(0, 10).concat(PHX5_SEQ.slice(-1));   // 曲の長さに合わせて16種→11種（No.62 は残す）
       PHX5_SEQ.forEach(function (sfn, k5) {
         phx5Events.push({ t: T0 + SH.phx + 30.4 + k5 * 6.0, fn: function () {
           for (var p5 = 0; p5 < 10; p5++) {
@@ -10760,10 +10762,26 @@
       }
       /* パターンを1回分登録する。parity=0 は奇数位置（地点1,3,…,19）、
          parity=1 は偶数位置（地点2,4,…,20）を使う */
+      var phxSimulUsed = { 'intro:0': 1, 'expand:6': 1, 'silver:5': 1 };   // 開幕の10発同時で使った種類（静かな小球・千輪椰子・白い椰子）
       function phxPattern(startT, type, parity) {
         var sites = [];
         for (var i = parity; i < 20; i += 2) sites.push(i);   // 地点番号の小さい順（長生橋側→大手大橋側）
-        var spec = phxPatternSpec(phxThemeAt(startT));
+        var th0 = phxThemeAt(startT), spec = phxPatternSpec(th0);
+        if (type === 1 && spec.pool) {   // 10発同時：種類の重複を避ける
+          var idx0 = spec.pool.indexOf(spec.fn), key0 = th0 + ':' + idx0;
+          if (phxSimulUsed[key0]) {
+            var found = false;
+            for (var pj = 0; pj < spec.pool.length && !found; pj++) {
+              if (!phxSimulUsed[th0 + ':' + pj]) { spec.fn = spec.pool[pj]; key0 = th0 + ':' + pj; found = true; }
+            }
+            if (!found) {   // テーマ内を使い切ったら新しい花火（小割柳・小割菊・椀型柳）。白銀の部は白銀に
+              var EXTRA = [function (x, y, z, b) { burstKowariYanagi(x, y, z, b, 3); }, function (x, y, z, b) { burstKowariKiku(x, y, z, b, 1); },
+                           function (x, y, z, b) { burstWanYanagi(x, y, z, b, 1); }, function (x, y, z, b) { burstKowariYanagi(x, y, z, b, 1); }];
+              for (var xj = 0; xj < EXTRA.length; xj++) if (!phxSimulUsed['x:' + xj]) { spec.fn = th0 === 'silver' ? silverOnly(EXTRA[xj]) : EXTRA[xj]; key0 = 'x:' + xj; break; }
+            }
+          }
+          phxSimulUsed[key0] = 1;
+        }
         if (type === 1) {
           at(startT, function () {
             var list = sites;
@@ -13133,7 +13151,7 @@
       T = t0 || 0;
       loopGoneAt = -1; loopScanAt = 0;   // ループ再生の消滅検知も初期化する
       tenchiGoneAt = -1; tenchiShift = null; tenchiScanAt = 0;   // フェニックス→天地人ゲートの消滅検知も初期化する
-      phx3GoneAt = -1; phx3Shift = null; phx3ScanAt = 0; phx62Shells.length = 0; phx62Fired = false;   // フェニックス第3部の開始ゲート（No.62 の消滅検知）も初期化する
+      phx3GoneAt = -1; phx3Shift = null; phx3ScanAt = 0; phx4Shift = null; phx4ScanAt = 0; phx62Shells.length = 0; phx62Fired = false;   // フェニックス第3部の開始ゲート（No.62 の消滅検知）も初期化する
       phx5Idx = 0; while (phx5Idx < phx5Events.length && phx5Events[phx5Idx].t < T) phx5Idx++;   // 開幕第5段の専用キューも現在時刻まで進める（ジャンプで飛ばした回は発射しない）
       if (typeof STORY_PARTS !== 'undefined' && STORY_PARTS[0]) STORY_PARTS[0].disp = 445;   // 天地人の表示時刻を既定に戻す（ゲートが解放時にずらした時刻へ付け替えるため）
       if (typeof PHX_PARTS !== 'undefined' && PHX_PARTS[2]) PHX_PARTS[2].disp = 251.3 + SH.phx;   // 第3部「不死鳥の飛翔」の表示時刻を既定に戻す（開始ゲートが解放時にずらした時刻へ付け替えるため）
@@ -13170,6 +13188,16 @@
           if (evT0 >= PHX3_T0 && evT0 < PHX3_T1) {   // 第3部「不死鳥の飛翔」のイベントはゲート解放後にずらして実行する
             if (phx3Shift === null) break;           // 未解放の間は第3部以降を実行しない（後続の演目は時刻も後なので影響しない）
             evT += phx3Shift;
+          }
+          if (evT0 >= PHX3_T1 && evT0 < 470 + SH.phx) {   // 第4部・第5部：第3部の花火がすべて消えてから2秒後に始める
+            if (phx4Shift === null) {
+              if (T < phx4ScanAt) break;
+              phx4ScanAt = T + 0.5;
+              var base4 = PHX3_T1 + (evA > 0 && ACT_OFF[evA] != null ? ACT_OFF[evA] : 0);
+              if (!allFireworksGone() && T < base4 + 60) break;
+              phx4Shift = Math.max(0, Math.min(60, T + 2 - base4));
+            }
+            evT += phx4Shift;
           }
           if (evT0 >= TENCHI_T0 && evT0 < TENCHI_T1) {   // 天地人のイベントはゲート解放後にずらして実行する
             if (tenchiShift === null) break;           // 未解放の間は天地人以降を実行しない（後続の演目は時刻も後なので影響しない）
@@ -13698,10 +13726,10 @@
       var p = null;
       for (var i = 0; i < PHX_PARTS.length; i++) {
         var dsp = partDisp(PHX_PARTS[i]);
-        if (i === 3 && typeof phx3Shift !== 'undefined' && phx3Shift) dsp += phx3Shift;   // 第4部の打ち上げは第3部のゲート分だけ遅れる
+        if (i >= 3 && typeof phx4Shift !== 'undefined') { if (phx4Shift === null) dsp = Infinity; else if (i === 3 || Math.abs(dsp - (417.3 + SH.phx)) < 0.01) dsp += phx4Shift; }   // 第4部は第3部の花火の消滅を待ってから（phx4Shift）
         if (t >= dsp) p = PHX_PARTS[i];
       }
-      var endT = 435 + SH.phx + ((typeof phx3Shift !== 'undefined' && phx3Shift) ? phx3Shift : 0);
+      var endT = 435 + SH.phx + ((typeof phx4Shift !== 'undefined' && phx4Shift) ? phx4Shift : ((typeof phx3Shift !== 'undefined' && phx3Shift) ? phx3Shift : 0));
       if (PHX_PARTS[4] && PHX_PARTS[4].disp < 9000) endT = Math.max(endT, PHX_PARTS[4].disp + 28);
       if (t >= endT) return null;
       return p;
