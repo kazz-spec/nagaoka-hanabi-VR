@@ -297,7 +297,7 @@
       }
     </style>
   </head>
-  <body>
+  <body class="ui-hidden">
     <div id="stage"></div>
     <div class="vig"></div>
 
@@ -356,7 +356,7 @@
           </button>
         </div>
       </div>
-      <button class="btn icon" id="uiToggle" aria-pressed="true" aria-label="操作ボタンの表示・非表示（H キー）" title="操作ボタンの表示・非表示（H）">
+      <button class="btn icon" id="uiToggle" aria-pressed="false" aria-label="操作ボタンの表示・非表示（H キー）" title="操作ボタンの表示・非表示（H）">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
     </div>
@@ -1625,7 +1625,7 @@
        白）で、低い径間は淡いクリームで、いずれも上弦・下弦・斜材・
        垂直材・ピーク部・横構の全部材を漏れなく発光させる。発光部は
        実ジオメトリなので、水面の平面反射にも同じ色が映る */
-    var choseiGlowMats = [];   // ライトアップ発光オーバーレイの材質と元の径間色（ナイアガラ中は赤へ切り替える）
+    var choseiGlow = null;     // ライトアップの色を塗り直す関数（ナイアガラ中は赤、演目によっては単色）
     (function choseiBridge() {
       var Z0 = -425, Z1 = 425, NP = CHOSEI_PANEL_DIV, DECK_Y = 10.0, BOT = CHOSEI_BOT;
       var P = 850 / NP;                                            // パネル幅 ≒8.2m
@@ -1686,42 +1686,43 @@
       /* 発光は橋脚の真上の山（両端の橋台を含む14か所）だけ。山ごとに鮮やかな色を順に回す
          （写真：橙・桃・青・黄緑・黄・白…）。山と山の間の低い部分は発光させず、鋼トラスの暗い色のまま */
       var PEAK_COLS = [[1.0, 0.45, 0.06], [1.0, 0.28, 0.75], [0.25, 0.45, 1.0], [0.55, 1.0, 0.15], [1.0, 0.85, 0.10], [0.95, 0.97, 1.0], [0.20, 1.0, 0.45], [0.70, 0.30, 1.0]];
-      var CHOSEI_PEAKS = [];
-      var BANDS = [[0, 0.7, 1.6], [0.7, 1.4, 1.1], [1.4, 2.1, 0.72], [2.1, 2.8, 0.42], [2.8, 3.5, 0.2]];   // 橋脚からの距離（パネル数）と明るさ
-      for (var kp = 0; kp <= NP; kp += PPP) {
-        var pc = PEAK_COLS[(kp / PPP) % PEAK_COLS.length];
-        BANDS.forEach(function (bd) {
-          var g = [pc[0] * bd[2], pc[1] * bd[2], pc[2] * bd[2]];
-          CHOSEI_PEAKS.push({ z0: pz(kp) - P * bd[1], z1: pz(kp) - P * bd[0] - 0.001, glow: g, f: bd[2] });
-          if (bd[0] > 0) CHOSEI_PEAKS.push({ z0: pz(kp) + P * bd[0] + 0.001, z1: pz(kp) + P * bd[1], glow: g, f: bd[2] });
-          else CHOSEI_PEAKS[CHOSEI_PEAKS.length - 1].z1 = pz(kp) + P * bd[1];   // 真上の帯は左右をまとめる
-        });
-      }
-      CHOSEI_PEAKS.forEach(function (sp) {
-        var glowCol = new THREE.Color(sp.glow[0] * 1.2, sp.glow[1] * 1.2, sp.glow[2] * 1.2);   // 鮮やかに（橋脚の真上ほど明るい）
-        [-5.4, 5.4].forEach(function (x) {
-          for (var j = 0; j < NP; j++) {                          // 下弦材（中点の属する径間で発光）
-            var zm = pz(j) + P * 0.5;
-            if (zm < sp.z0 || zm > sp.z1) continue;
-            beam(x, BOT, pz(j), x, BOT, pz(j + 1), sp.glow ? 0.63 : 0.61);
-          }
-          topMembers(x, sp.z0, sp.z1, sp.glow ? 0.60 : 0.56);      // 上弦（水平線＋ピーク斜辺）
-          webMembers(x, sp.z0, sp.z1, sp.glow ? 0.44 : 0.42, sp.glow ? 0.42 : 0.40);   // 垂直材・斜材（ピーク頂点までの垂直材を含む）
-        });
-        for (var k = 0; k <= NP; k++) {                            // 上横構・門構斜材も、その格点の属する径間の色で発光
-          var zk = pz(k);
-          if (zk < sp.z0 - 0.01 || zk > sp.z1 + 0.01) continue;
-          beam(-5.4, pTop(k), zk, 5.4, pTop(k), zk, 0.48);
-          if (k % PPP === 0 && k > 0 && k < NP) {
-            beam(-5.4, pTop(k), zk, 0, pTop(k) - 3.2, zk, 0.34);
-            beam(5.4, pTop(k), zk, 0, pTop(k) - 3.2, zk, 0.34);
-          }
-        }
-        var gm = buildBeams(glowCol);
-        choseiGlowMats.push({ mat: gm.material, col: glowCol.clone(), f: sp.f || 1 });   // ナイアガラ中の赤色切替と復帰のために保持する
-        gm.position.set(bridgeCX(0), 0, bridgeCZ(0));
-        gm.rotation.y = -bridgeRot(0);
+      [-5.4, 5.4].forEach(function (x) {
+        for (var j = 0; j < NP; j++) beam(x, BOT, pz(j), x, BOT, pz(j + 1), 0.63);   // 下弦材
+        topMembers(x, -Infinity, Infinity, 0.60);                                    // 上弦
+        webMembers(x, -Infinity, Infinity, 0.44, 0.42);                              // 垂直材・斜材
       });
+      for (var kg = 0; kg <= NP; kg++) {                                             // 上横構・門構斜材
+        beam(-5.4, pTop(kg), pz(kg), 5.4, pTop(kg), pz(kg), 0.48);
+        if (kg % PPP === 0 && kg > 0 && kg < NP) { beam(-5.4, pTop(kg), pz(kg), 0, pTop(kg) - 3.2, pz(kg), 0.34); beam(5.4, pTop(kg), pz(kg), 0, pTop(kg) - 3.2, pz(kg), 0.34); }
+      }
+      /* 部材1本の中でも色がなめらかに変わるよう、全部材を頂点ごとに色を持つ1つの形にまとめる */
+      var glow = (function () {
+        var box = new THREE.BoxGeometry(1, 1, 1), bp = box.getAttribute('position'), bi = box.getIndex(), nv = bp.count, ni = bi.count, n = beamList.length;
+        var ps = new Float32Array(n * nv * 3), ix = new Uint32Array(n * ni), d3 = new THREE.Object3D(), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3();
+        beamList.forEach(function (bm, b) {
+          dir.subVectors(bm.b, bm.a); var len = dir.length();
+          d3.position.addVectors(bm.a, bm.b).multiplyScalar(0.5); d3.quaternion.setFromUnitVectors(up, dir.normalize()); d3.scale.set(bm.t, len, bm.t); d3.updateMatrix();
+          for (var v = 0; v < nv; v++) { v3.fromBufferAttribute(bp, v).applyMatrix4(d3.matrix); v3.toArray(ps, (b * nv + v) * 3); }
+          for (var q = 0; q < ni; q++) ix[b * ni + q] = b * nv + bi.getX(q);
+        });
+        beamList = [];
+        var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(ps, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+        var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })); scene.add(m); return m;
+      })();
+      glow.position.set(bridgeCX(0), 0, bridgeCZ(0));
+      glow.rotation.y = -bridgeRot(0);
+      var gp = glow.geometry.getAttribute('position'), gc = new Float32Array(gp.count * 3), PIERZ = P * PPP;
+      glow.geometry.setAttribute('color', new THREE.BufferAttribute(gc, 3));
+      choseiGlow = function (one) {   // one：[r,g,b]＝全体を1色で／無し＝橋脚ごとの色
+        for (var v = 0; v < gp.count; v++) {
+          var q = Math.max(0, Math.min(NP / PPP, (gp.getZ(v) - Z0) / PIERZ)), a = Math.min(Math.floor(q), NP / PPP - 1), r = q - a;   // 左右の橋脚の番号と、その間の位置（0〜1）
+          var la = 1.5 * Math.exp(-Math.pow(r * PPP / 1.8, 2)), lb = 1.5 * Math.exp(-Math.pow((1 - r) * PPP / 1.8, 2)), m = r * r * (3 - 2 * r);
+          var wa = la + 0.13 * (1 - m), wb = lb + 0.13 * m, A = one || PEAK_COLS[a % PEAK_COLS.length], B = one || PEAK_COLS[(a + 1) % PEAK_COLS.length], g = one ? 1 : 1.2;
+          for (var c = 0; c < 3; c++) gc[v * 3 + c] = (A[c] * wa + B[c] * wb) * g;
+        }
+        glow.geometry.getAttribute('color').needsUpdate = true;
+      };
+      choseiGlow(null);
       /* 橋桁・橋脚 */
       var deck = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.1, 900),   // 西端は左岸堤防まで取り付け部を延ばす
         new THREE.MeshBasicMaterial({ color: 0x0c141f }));
@@ -1812,13 +1813,7 @@
     }
     function setChoseiIllumination(mode) {   // mode：true＝赤（ナイアガラ）／[r,g,b]＝単色／それ以外＝基本色
       var red = (mode === true), mono = (mode && mode.length === 3) ? mode : null;
-      for (var i = 0; i < choseiGlowMats.length; i++) {
-        var e = choseiGlowMats[i];
-        var ff = e.f || 1;   // グラデーションの明るさを保ったまま色を替える
-        if (red) e.mat.color.setRGB(1.0 * ff, 0.10 * ff, 0.07 * ff);
-        else if (mono) e.mat.color.setRGB(mono[0] * ff, mono[1] * ff, mono[2] * ff);
-        else e.mat.color.copy(e.col);
-      }
+      if (choseiGlow) choseiGlow(red ? [1.0, 0.10, 0.07] : mono);
       if (choseiTopLightStart >= 0 && choseiTopLightCols) {
         for (var g = 0; g < lightGeoms.length; g++) {
           var attr = lightGeoms[g].getAttribute('aColor');
@@ -12884,7 +12879,7 @@
               shellColor: e.rh ? col(e.rh) : (rise && rise !== 'none' ? col(rise) : [1, 0.8, 0.5]), shellBright: rise === 'none' ? 0 : 1.6, shellSize: (e.R > 100 ? 2.6 : 1.8) * (e.rh ? 1.5 : 1) });
             if (rise !== 'none') riser(sh, rise ? col(rise) : [1, 0.72, 0.42], e.R > 200 ? 2.0 : e.R > 100 ? 1.5 : e.R > 45 ? 1.15 : 0.8, e.rk ? 2.8 : e.R > 200 ? 2.6 : e.R > 100 ? 2.1 : 1.6, e.rk);
             sh.fw = Math.max(0.15, Math.min(6, Math.pow(e.R / 70, 1.5))); sh.isSanjaku = e.R > 300;      // 自動カメラの追う重み（大玉ほど強く）と、正三尺玉の印
-            sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); fn(q.x, q.y, q.z); LAG = 0; puff(q.x, q.y, q.z, e.R, e.thin); };
+            sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku, L: e.life || 2.6 }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); fn(q.x, q.y, q.z); LAG = 0; puff(q.x, q.y, q.z, e.R, e.thin); };
             (e.rf || []).forEach(function (f) { at(bt + f[0], function () { var q = shellPosAt(sh, effT()), s9 = []; for (var i = 0; i < 9; i++) { var a = (rnd() - 0.5) * 2.2; s9.push({ d: [Math.sin(a), Math.cos(a), (rnd() - 0.5) * 1.2], v: f[1] * 1.9, k: 1.5, g: 0.10, cs: ['white', f[2]], ch: [0.3], life: f[3] * (0.75 + 0.35 * rnd()), tail: 10, step: 0.05, tfall: 0.6, size: 1.2, bright: 1.2 }); } emit(q.x, q.y, q.z, s9, 0); }); });   // 昇曲導：のぼりの途中で開く小花
           });
         }
@@ -13217,7 +13212,7 @@
               trailEvery: rise === 'none' ? 99 : 0.024, trailSize: e.R > 100 ? 1.5 : 1.15, trailBright: 0.95, trailLife: e.R > 45 ? 1.7 : 1.15, trailColor: rise && rise !== 'none' ? col(rise) : [1, 0.72, 0.42], trailDieAtBurst: false,
               shellColor: e.rh ? col(e.rh) : (rise && rise !== 'none' ? col(rise) : [1, 0.8, 0.5]), shellBright: rise === 'none' ? 0 : 1.6, shellSize: (e.R > 100 ? 2.6 : 1.8) * (e.rh ? 1.5 : 1) });
             sh.fw = Math.max(0.15, Math.min(6, Math.pow(e.R / 70, 1.5))); sh.isSanjaku = e.R > 300;      // 自動カメラの追う重み（大玉ほど強く）と、正三尺玉の印
-            sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); fn(q.x, q.y, q.z); LAG = 0; };
+            sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku, L: e.life || 2.6 }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); fn(q.x, q.y, q.z); LAG = 0; };
             (e.rf || []).forEach(function (f) { at(bt + f[0], function () { var q = shellPosAt(sh, effT()), s9 = []; for (var i = 0; i < 9; i++) { var a = (rnd() - 0.5) * 2.2; s9.push({ d: [Math.sin(a), Math.cos(a), (rnd() - 0.5) * 1.2], v: f[1] * 1.9, k: 1.5, g: 0.10, cs: ['white', f[2]], ch: [0.3], life: f[3] * (0.75 + 0.35 * rnd()), tail: 10, step: 0.05, tfall: 0.6, size: 1.2, bright: 1.2 }); } emit(q.x, q.y, q.z, s9, 0); }); });   // 昇曲導：のぼりの途中で開く小花
           });
         }
@@ -14375,13 +14370,13 @@
         if (sh.isSanjaku) {
           var lt = Math.min(T + 1.3, sh.birth + sh.fuse);
           p = shellPosAt(sh, lt);
-          return { x: p.x, y: p.y, z: p.z, tau: 2.6 };   // 正三尺玉への視線移動は従来の約半分の速さ（時定数を 1.3→2.6 に倍増し、ゆっくり向くようにした）
+          return { x: p.x, y: p.y, z: p.z, tau: 2.6, air: true };   // 正三尺玉への視線移動は従来の約半分の速さ（時定数を 1.3→2.6 に倍増し、ゆっくり向くようにした）
         }
       }
       for (i = focusBursts.length - 1; i >= 0; i--) {
         var sb = focusBursts[i];
         if (sb.sanjaku) {
-          if (T - sb.t < 7) return { x: sb.x, y: sb.y, z: sb.z, tau: 4.4 };   // 開花点へ向く速さも従来の約半分（時定数 2.2→4.4）
+          if (T - sb.t < Math.max(7, (sb.L || 0) * 0.75)) return { x: sb.x, y: sb.y, z: sb.z, tau: 4.4, air: true };   // 開花点へ向く速さも従来の約半分（時定数 2.2→4.4）
           break;   // それより古い正三尺玉はさらに古いので打ち切る
         }
       }
@@ -14395,11 +14390,12 @@
       for (i = 0; i < focusBursts.length; i++) {
         b = focusBursts[i];
         age = T - b.t;
-        if (age > 4.5) continue;
-        bw = b.w * (1 - age / 4.5) * 1.6;
+        if (age > Math.max(4.5, Math.min(12, (b.L || 0) * 0.8))) continue;
+        bw = b.w * Math.max(0.05, 1 - age / 4.5) * 1.6;
         sx += b.x * bw; sy += b.y * bw; sz += b.z * bw; sw += bw;
       }
-      if (sw > 0) return { x: sx / sw, y: sy / sw, z: sz / sw, tau: 3.0 };
+      if (sw > 0) return { x: sx / sw, y: sy / sw, z: sz / sw, tau: 3.0, air: true };
+      if (!followView && AUTO_BANK !== 'left') return { x: AUTO_START_X, y: 120, z: riverCenterZ(AUTO_START_X) - riverHL(AUTO_START_X), tau: 3.0 };   // 右岸：打ち上げ花火が無い間は、長生橋と大手大橋の中間点にあたる対岸（両方の橋と仕掛けが画面に入る）
       /* 打ち上げ花火が無いとき：扇・アーチ・噴水 → ナイアガラの順に見る */
       while (focusGround.length && (T > focusGround[0].until || T < focusGround[0].t - 1)) focusGround.shift();
       for (i = 0; i < focusGround.length; i++) { b = focusGround[i]; if (T > b.until || T < b.t) continue; sx += b.x * b.w; sy += b.y * b.w; sz += b.z * b.w; sw += b.w; }
@@ -14410,8 +14406,24 @@
       }
       if (followView) return { x: followView.tgt.x, y: followView.tgt.y, z: followView.tgt.z, tau: 3.0 };   // 合間は、その視点のもとの向き
       if (AUTO_BANK === 'left') return { x: NAGAOKA_STATION[0], y: NAGAOKA_STATION[1], z: NAGAOKA_STATION[2], tau: 3.0 };   // 左岸：打ち上げの合間は長岡駅を見る
-      var tx = px * 0.5 + 150;
-      return { x: tx, y: 185, z: riverCenterZ(tx) - 330, tau: 3.0 };
+      return { x: AUTO_START_X, y: 120, z: riverCenterZ(AUTO_START_X) - riverHL(AUTO_START_X), tau: 3.0 };
+    }
+    var GAZE_HOLD = 2, gazeAir = false, gazeLost = null, gazeVel = null, gazePrev = null;   // 追う花火が消えてから向きを保つ秒数と、その間の状態
+    function autoFocusHeld(px) {
+      var fp = autoFocusPoint(px);
+      if (fp.air) { gazeAir = true; gazeLost = null; return fp; }
+      if (gazeAir) { gazeAir = false; gazeLost = T; }
+      if (gazeLost != null) { if (T >= gazeLost && T - gazeLost < GAZE_HOLD) fp.hold = true; else gazeLost = null; }
+      return fp;
+    }
+    function gazeHold(dt) {      // 向きを保つ：動いている途中なら、0.3秒ほどでなめらかに止める
+      lookAnim = null;
+      if (gazeVel) { autoLook.addScaledVector(gazeVel, dt); gazeVel.multiplyScalar(Math.exp(-dt / 0.12)); if (gazeVel.lengthSq() < 0.01) gazeVel = null; }
+    }
+    function gazeTrack(dt) {     // 向きの動く速さを覚えておく（止めるときに使う）
+      if (gazePrev && dt > 0) gazeVel = autoLook.clone().sub(gazePrev).divideScalar(dt);
+      if (gazeVel && gazeVel.length() > 400) gazeVel.setLength(400);
+      gazePrev = autoLook.clone();
     }
     var followView = null;   // 橋の視点での自動追随 {name, pos, tgt}。位置は動かさず、向きだけを花火へ合わせる
     function stopFollow() {
@@ -14422,14 +14434,15 @@
     function updateFollow(dt) {
       if (!controls || !followView) return;
       while (focusBursts.length && T - focusBursts[0].t > 9) focusBursts.shift();
-      var c = followView.pos, fp = autoFocusPoint(c.x), d = new THREE.Vector3(fp.x - c.x, 0, fp.z - c.z), h = d.length(), hu = Math.max(h, 1), up = fp.y - c.y;
+      var c = followView.pos, fp = autoFocusHeld(c.x), d = new THREE.Vector3(fp.x - c.x, 0, fp.z - c.z), h = d.length(), hu = Math.max(h, 1), up = fp.y - c.y;
       if (h < 140) {   // ほぼ真上の玉：向きが急に回らないよう、もとの向きを混ぜる
         var b = new THREE.Vector3(followView.tgt.x - c.x, 0, followView.tgt.z - c.z).normalize(); d.addScaledVector(b, 140 - h); hu = Math.max(d.length(), 60);
       }
       var el = Math.max(-0.15, Math.min(1.05, Math.atan2(up, hu)));   // 見上げる角度は約60°まで
       d.y = 0; d.normalize().multiplyScalar(Math.cos(el)); d.y = Math.sin(el);
       var to = c.clone().addScaledVector(d, 500);                     // 注視点はカメラから500mの球面の上に置く（向きの速さをそろえる）
-      if (!autoLook) { autoLook = controls.target.clone().sub(c).setLength(500).add(c); lookAnim = null; }
+      if (!autoLook) { autoLook = controls.target.clone().sub(c).setLength(500).add(c); lookAnim = null; gazePrev = null; gazeVel = null; }
+      if (fp.hold) { gazeHold(dt); autoLook.sub(c).setLength(500).add(c); gazePrev = null; controls.target.copy(autoLook); return; }
       var dest = lookAnim ? lookAnim.to : autoLook;
       if (to.distanceTo(dest) > 26) lookAnim = { from: autoLook.clone(), to: to.clone(), t: 0, dur: Math.min(5.0, Math.max(1.9, autoLook.distanceTo(to) / 110)) * (fp.tau / 3.0) };
       if (lookAnim) {
@@ -14438,6 +14451,7 @@
         autoLook.lerpVectors(lookAnim.from, lookAnim.to, le).sub(c).setLength(500).add(c);
         if (lp >= 1) { autoLook.copy(lookAnim.to); lookAnim = null; }
       }
+      gazeTrack(dt);
       controls.target.copy(autoLook);
     }
     function updateAutoCam(dt) {
@@ -14457,6 +14471,7 @@
       var pz = AUTO_BANK === 'left' ? riverCenterZ(px) - riverHL(px) - 48 : riverCenterZ(px) + riverHR(px) + 48;   // 左岸のときは左岸堤防の天端の10m川寄り   // 右岸堤防の天端（法尻から58m）の10m川寄り。川幅に合わせて変わる   // 経路の線（天端から10m川寄り）も川の蛇行に沿う
       var k = 1 - Math.exp(-dt * 0.45);             // 経路へゆっくり寄せるだけ（急な移動なし）
       if (!autoCamPos) autoCamPos = camera.position.clone();
+      var cx0 = autoCamPos.x, cz0 = autoCamPos.z, cy0 = autoCamPos.y;
       autoCamPos.x += (px - autoCamPos.x) * k;
       autoCamPos.y = AUTO_CAM_Y;                    // 高度は 20m に固定。寄せたり上げたりはしない
       autoCamPos.z += (pz - autoCamPos.z) * k;
@@ -14472,8 +14487,11 @@
          重ねて追随させる。遷移時間は移動距離と候補の時定数
          （正三尺玉は従来どおり約半分の速さ）から決める */
       while (focusBursts.length && T - focusBursts[0].t > 9) focusBursts.shift();
-      var fp = autoFocusPoint(px);
-      if (!autoLook) autoLook = controls.target.clone();
+      var fp = autoFocusHeld(px);
+      if (!autoLook) { autoLook = controls.target.clone(); gazePrev = null; gazeVel = null; }
+      if (fp.hold) {   // 向きを変えない：カメラが進んだ分だけ注視点も一緒に動かす
+        gazeHold(dt); autoLook.x += autoCamPos.x - cx0; autoLook.y += autoCamPos.y - cy0; autoLook.z += autoCamPos.z - cz0; gazePrev = null; controls.target.copy(autoLook); return;
+      }
       var fpV = new THREE.Vector3(fp.x, fp.y, fp.z);
       var destNow = lookAnim ? lookAnim.to : autoLook;
       if (fpV.distanceTo(destNow) > 26) {
@@ -14491,6 +14509,7 @@
         autoLook.lerpVectors(lookAnim.from, lookAnim.to, le);
         if (lp >= 1) { autoLook.copy(lookAnim.to); lookAnim = null; }
       }
+      gazeTrack(dt);
       controls.target.copy(autoLook);
     }
     var panLockPos = null;   // Shift+視線パンで固定するカメラ位置（shiftPan が設定し、通常操作・視点切替で解除）
@@ -15004,6 +15023,7 @@
     }
     buildProgList();
     var soundBtn = document.getElementById('soundBtn');
+    var SND_HINT = ['画面に触れると（クリックでも）音が鳴ります', 'Tap or click anywhere to start the sound'];
     soundBtn.addEventListener('click', function () {
       var wantOn = soundBtn.getAttribute('aria-pressed') !== 'true';
       var on = Audio3D.setEnabled(wantOn);   // 初回タップで AudioContext を開始
@@ -15029,6 +15049,7 @@
     dayBtn.addEventListener('click', function () {
       var next = (SHOW_DAY === '0802') ? '0803' : '0802';
       try { localStorage.setItem('nagaoka-show-day', next); } catch (e) { /* 保存できなくても URL で切り替わる */ }
+      if (window.__keepUi) window.__keepUi();   // 日付を切り替えても、ボタンの表示と音声の ON/OFF はそのまま
       location.hash = 'day=' + next;
       location.reload();
     });
@@ -15057,11 +15078,21 @@
     }
     playBtn.addEventListener('click', togglePlay);
     try {
-      if (sessionStorage.getItem('hanabi.loopSound') === '1') {
-        sessionStorage.removeItem('hanabi.loopSound');
-        setTimeout(function () { if (!Audio3D.isOn()) soundBtn.click(); }, 300);
-      }
+      var sndOff = sessionStorage.getItem('hanabi.loopSound') === '0'; sessionStorage.removeItem('hanabi.loopSound');
     } catch (e) {}
+    /* 音声は初期設定で ON。ブラウザが自動の再生を止めているときは、最初に画面へ触れた（クリック・キー操作した）ときに鳴り始める */
+    if (!sndOff) setTimeout(function () {
+      if (soundBtn.getAttribute('aria-pressed') !== 'true') soundBtn.click();
+      var hintEl = document.getElementById('hint'), EV = ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown'], t0 = Date.now();
+      function done() { EV.forEach(function (n) { window.removeEventListener(n, wake, true); }); clearInterval(iv); if (hintEl && hintEl.dataset.snd) { hintEl.classList.add('gone'); delete hintEl.dataset.snd; } }
+      function wake() { if (soundBtn.getAttribute('aria-pressed') !== 'true') return done(); Audio3D.setEnabled(true); }
+      EV.forEach(function (n) { window.addEventListener(n, wake, true); });
+      var iv = setInterval(function () {
+        if (Audio3D.isOn() || soundBtn.getAttribute('aria-pressed') !== 'true') return done();
+        if (hintEl && !hintEl.dataset.snd && Date.now() - t0 > 700) { hintEl.dataset.snd = '1'; hintEl.textContent = SND_HINT[typeof LANG !== 'undefined' && LANG === 'en' ? 1 : 0]; }
+        if (hintEl && hintEl.dataset.snd) hintEl.classList.remove('gone');   // 音が出るまで案内を残す
+      }, 250);
+    }, 200);
     document.getElementById('restartBtn').addEventListener('click', function () { resetShow(0); goView('auto'); });   // 最初から再生＝ショー開始なので、カメラも開始時の「自動」に戻す
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Space' && (e.target === document.body)) { e.preventDefault(); togglePlay(); }
@@ -15769,9 +15800,9 @@
         document.body.classList.toggle('ui-hidden', hidden);
         tb.setAttribute('aria-pressed', hidden ? 'false' : 'true');
         tb.classList.toggle('active', !hidden);
-        try { localStorage.setItem('hanabi.uiHidden', hidden ? '1' : '0'); } catch (e) {}
       }
-      var init = true; try { init = localStorage.getItem('hanabi.uiHidden') !== '0'; } catch (e) {}   // 初期設定は非表示（表示にした選択は端末に保存）
+      var init = true; try { init = sessionStorage.getItem('hanabi.uiKeep') !== '1'; sessionStorage.removeItem('hanabi.uiKeep'); localStorage.removeItem('hanabi.uiHidden'); } catch (e) {}   // 開いたときは必ず非表示
+      window.__keepUi = function () { try { if (!document.body.classList.contains('ui-hidden')) sessionStorage.setItem('hanabi.uiKeep', '1'); sessionStorage.setItem('hanabi.loopSound', soundBtn.getAttribute('aria-pressed') === 'true' ? '1' : '0'); } catch (e) {} };
       apply(init);
       tb.addEventListener('click', function () { apply(!document.body.classList.contains('ui-hidden')); });
       window.addEventListener('keydown', function (e) {
@@ -15901,7 +15932,8 @@
             var droneHold = DRONE_T0 != null && T < DRONE_T0 + DRONE_LEN;
             if (!droneHold && ((loopGoneAt >= 0 && T >= (DRONE_T0 != null ? DRONE_T0 + DRONE_LEN : loopGoneAt) + LOOP_WAIT) || effT() >= SHOW_LEN + (SHOW_DAY === '0802' ? DRONE_LEN + 20 : 0))) {   // もう一方の日へ（時刻も最初から）
               var nextDay = (SHOW_DAY === '0802') ? '0803' : '0802';
-              try { localStorage.setItem('nagaoka-show-day', nextDay); sessionStorage.setItem('hanabi.loopSound', Audio3D.isOn() ? '1' : '0'); } catch (e) {}
+              try { localStorage.setItem('nagaoka-show-day', nextDay); } catch (e) {}
+              if (window.__keepUi) window.__keepUi();
               location.hash = 'day=' + nextDay;
               location.reload();
               loopGoneAt = -1; loopScanAt = T + 9999;   // 読み直すまで重ねて実行しない
