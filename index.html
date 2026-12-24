@@ -965,8 +965,9 @@
     /* 軌跡ストリーク専用のフラグメント：スプライトを速度方向へ回し、
        明るい頭＋細く消える尾として描く（vStreak = 方向xy／尾の長さpx／頭の半径px） */
     var TRAIL_FRAG = [
-      'varying vec3 vColor; varying float vAlpha;',
+      'varying vec3 vColor; varying float vAlpha; varying vec2 vGr;',
       'varying vec4 vStreak; varying float vHalfS;',
+      'vec3 gh(float x){ vec3 q = fract(vec3(x) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }',
       'void main(){',
       '  vec2 pc = gl_PointCoord * 2.0 - 1.0;',
       '  vec2 p = vec2(pc.x, -pc.y);',                       // NDC（y上向き）にそろえる
@@ -979,6 +980,12 @@
       '  if (vStreak.w < 0.0) {',
       '    float hw = -vStreak.w, u7 = clamp(abs(along) / max(vStreak.z * 0.5 + hw * 0.4, 0.9), 0.0, 1.0), c7 = cos(u7 * 1.5708);',
       '    float a7 = c7 * c7 * exp(-pow(across / max(hw * 0.62, 0.62), 2.0));',
+      '    float gn = clamp(floor(vStreak.z / (hw * 1.8 + 1.3)) + 1.0, 1.0, 5.0), gL = vStreak.z + hw * 0.6, ga = 0.0;',
+      '    if (abs(across) > hw * 2.3 + 1.0) discard;',
+      '    for (int gi = 0; gi < 5; gi++) { float fi = float(gi); if (fi >= gn) break; vec3 hv = gh((vGr.x + fi * 1.37) * 31.7); float h1 = hv.x, h2 = hv.y, h3 = hv.z;',
+      '      float da = along - ((fi + 0.10 + 0.80 * h1) / gn - 0.5) * gL, dc = across - (h2 - 0.5) * min(hw * 2.6, 1.0 + vStreak.z * 0.16), gr = max(hw * (0.34 + 0.50 * h3), 0.60);',
+      '      ga += exp(-(da * da + dc * dc) / (gr * gr)) * (0.25 + 1.15 * h1 * h1 + 0.35 * (abs(fract(vGr.y * (1.4 + 2.6 * h3) + h2 * 7.0) * 4.0 - 2.0) - 1.0) * h2); }',
+      '    a7 = clamp(a7 * 0.13 + max(ga, 0.0) * 0.95, 0.0, 1.0) * smoothstep(1.0, 0.86, max(abs(pc.x), abs(pc.y)));',
       '    if (a7 < 0.01) discard;',
       '    gl_FragColor = vec4(vColor, a7 * vAlpha); return;',
       '  }',
@@ -1905,7 +1912,7 @@
       'uniform float uTime; uniform float uPixelFactor; uniform float uReflect;',
       'uniform float uReflBoost; uniform float uReflStretchBase;',
       'uniform float uNiagara;',
-      'uniform float uTailTime; uniform vec2 uViewport;',
+      'uniform float uTailTime; uniform vec2 uViewport; varying vec2 vGr;',
       'varying vec3 vColor; varying float vAlpha;',
       'varying vec4 vStreak; varying float vHalfS;',
       /* 蜂（はち）の揺動オフセット：二段構えの動きにする。第1段
@@ -2109,6 +2116,7 @@
       '    fade = 1.0;',              // 落下後半のフェードアウトをやめ、明るいまま水面で消える
       '  }',
       '  float bright = aMisc.w * tw;',
+      '  if (aFx.y < -899.5) bright *= 0.14 + 0.86 * smoothstep(0.02, 0.62, 1.0 - exp(-aMisc.x * t));',
       '  bright *= 1.0 + blueOn * 0.4 + endOn * 0.5 + randEndOn * 0.5 * randEndLevel + tailOn * 0.5 + startOn * 0.5 + redOn * 0.5;',   // 青点滅の点灯相の発光上乗せ（当初1.6の1/4＝0.4）：金の尾の先端で青が読めるようにする。endOn は消滅時発光（点描菊）、randEndOn は消滅時のランダム発光（No.72：上乗せも randEndLevel で割り、点滅が進むほど発光がだんだん暗くなる）、tailOn は消滅1.5秒前からの点滅（No.30）、startOn は開始時発光（雪の結晶の芯）、redOn は終盤の統一点滅（No.24・No.25）の点灯相の上乗せ
       '  float vSeed = fract(aSeed * 7.31);',
       '  float vSeed2 = fract(aSeed * 13.73 + 0.37);',
@@ -2210,7 +2218,7 @@
       '    lenPx = min(dLen, aFx.z < -0.5 ? 130.0 : 64.0);',
       '    if (dLen > 0.75) sDir = dPx / dLen;',
       '  }',
-      '  vStreak = vec4(sDir, lenPx, max(headPx * 0.5, 0.75)); if (aFx.z < -0.5) vStreak.w = -vStreak.w;',
+      '  vStreak = vec4(sDir, lenPx, max(headPx * 0.5, 0.75)); if (aFx.z < -0.5) vStreak.w = -vStreak.w; vGr = vec2(fract(aSeed * 17.3 + aBirth * 7.77) * 50.0, uTime);',
       '  float pSize = clamp(headPx * (1.0 + 0.7 * smoothstep(3.0, 6.0, headPx)) + lenPx, 0.0, 150.0);',
       '  vHalfS = max(pSize * 0.5, 0.001);',
       '  gl_PointSize = pSize * valid;',
@@ -12520,13 +12528,13 @@
         if (!V4 || !V4.days[SHOW_DAY]) return;
         var DAY = V4.days[SHOW_DAY];
         var P = { red: [1, 0.10, 0.07], orange: [1, 0.38, 0.10], gold: [1, 0.60, 0.27], yellow: [1, 0.86, 0.28], lemon: [0.95, 1, 0.35], green: [0.18, 1, 0.30], palegreen: [0.62, 1, 0.66],
-                  cyan: [0.30, 0.95, 1], aqua: [0.45, 0.85, 1], blue: [0.16, 0.34, 1], purple: [0.55, 0.22, 1], violet: [0.68, 0.40, 1], pink: [1, 0.42, 0.72], magenta: [1, 0.16, 0.62], white: [0.79, 0.71, 0.635], platinum: [0.92, 0.72, 0.42], silver: [0.62, 0.67, 0.78], ember: [0.42, 0.16, 0.05], mint: [0.38, 1, 0.74] };
+                  cyan: [0.30, 0.95, 1], aqua: [0.45, 0.85, 1], blue: [0.16, 0.34, 1], purple: [0.55, 0.22, 1], violet: [0.68, 0.40, 1], pink: [1, 0.42, 0.72], magenta: [1, 0.16, 0.62], white: [0.79, 0.71, 0.635], platinum: [0.92, 0.72, 0.42], silver: [0.62, 0.67, 0.78], ember: [0.42, 0.16, 0.05], cream: [0.90, 0.68, 0.42], mint: [0.38, 1, 0.74] };
         var PC9 = { white: [0.98, 0.94, 0.87], silver: [0.86, 0.90, 0.98], gold: [1, 0.60, 0.18], orange: [1, 0.44, 0.11] };      // リストの花火の白・銀・金・橙
         var col = function (n) { return P[n] || P.gold; }, colC = function (n) { return PC9[n] || P[n] || P.gold; }, rnd = Math.random;
         var pick = function (mix, i) { return mix[i % mix.length]; };   // mix＝同時に混ざる色の並び。各要素は時間とともに変わる色の並び
         var LAG = 0;   // 画面の1コマ分の遅れ（開花の時刻を表どおりにする）
         /* 星を粒の列（頭＋尾）として出す。st: {d:[x,y,z] 向き, v 初速, cs 色の並び, life, tail 尾の粒数, step 尾の間隔秒, size, bright, g 垂れ方, k 減速, bee, blink, tw, delay} */
-        var SMK = 0.09, CHM = 0.36, CTM = 0.075, TBR = 1.6, RB = 1.5, EH = 0.11, ET = 0.06, LOAD = 0, LOADT = 0, LCAP = MOBILE ? 60000 : 150000;   // いま空にある粒のおおよその数。混みすぎる場面は、尾の粒を間引いて粒の上限を守る
+        var SENL = 1.1, SMK = 0.075, CHM = 0.42, CTM = 0.10, TBR = 1.6, RB = 1.5, EH = 0.11, ET = 0.06, LOAD = 0, LOADT = 0, LCAP = MOBILE ? 60000 : 150000;   // いま空にある粒のおおよその数。混みすぎる場面は、尾の粒を間引いて粒の上限を守る
         var EXS = 0, EXT = 0;
         function expo(a) {      // 露出：同時に開く玉が多いほど、また小さい玉ほど控えめに（色が白く飛ばないように）
           EXS *= Math.exp(-Math.max(0, T - EXT) / 0.9); if (T < EXT) EXS = 0; EXT = T; EXS += a; var n = EXS / 60000;
@@ -12592,7 +12600,7 @@
           return CAT[key] = { no: no, count: cn, radius: o.radius || 90, size: o.size || 1.4, bright: o.bright || 2, tw: o.twinkle || 0, tail: gh * ts, end: Math.pow(dc, gh), crisp: !!(o.crisp || o.quadLayers || o.septLayers), sync: !!o.syncGhostDeath, dome: !!o.dome };
         }
         var SHAPE = { end: 0.26 };      // リング・ハート・星・スマイル（No.88・No.64・No.67・No.90）：短い尾の消え方
-        var WARM = { orange: 1, gold: 1, yellow: 1, platinum: 1, ember: 1 }, COLD = { white: 1, silver: 1 };
+        var WARM = { cream: 1, orange: 1, gold: 1, yellow: 1, platinum: 1, ember: 1 }, COLD = { white: 1, silver: 1 };
         /* 動画の1発に、リストの中の同じ種類を割り当てる */
         function catNo(e) {
           var m = e.c || [['gold']], a = m[0], z = a[a.length - 1], ty = e.ty, chg = a.length > 1 && a[0] !== z, nc = (e.core || []).length + (e.mid ? 1 : 0);
@@ -12658,6 +12666,7 @@
         }
         function burst(e) {   // e: 書き起こしの1発（t,x,H,R,ty,c,life,n,core,mid,tip,end,tail,…）
           var R = e.R, L = e.life || 2.6, ty = e.ty, mix = e.c || [['gold']], K = e.slow || Math.max(0.60, Math.min(2.3, Math.min(1.08, 1.05 - 0.12 * (L - 3.2)) * Math.max(1, Math.pow(95 / R, 0.75)))), far = 1 - Math.exp(-K * 6), V = R * K / far;
+          var WM = { orange: 1, gold: 1, yellow: 1, red: 1 }; mix = mix.map(function (m) { return m.map(function (c, q) { return c === 'white' && q && WM[m[q - 1]] && (WM[m[q + 1]] || m[q + 1] === 'white' && WM[m[q + 2]]) ? 'cream' : c === 'white' && q > 1 && m[q - 1] === 'white' && WM[m[q - 2]] && WM[m[q + 1]] ? 'cream' : c; }); });
           if ((ty === 'kamuro' || ty === 'yanagi') && mix.some(function (m) { return m.length > 3 && m.indexOf('off') < 0; })) {      // 冠・柳は長い尾を保つため、いちばん短い色から省いて3色までにする
             var n0 = Math.max.apply(null, mix.map(function (m) { return m.length; })), b0 = (e.ch || []).slice(0, n0 - 1); while (b0.length < n0 - 1) { var z0 = b0.length ? b0[b0.length - 1] : 0; b0.push(z0 + (b0.length ? (L - z0) / (n0 - b0.length) : 0.45)); } mix = mix.map(function (m) { return m.slice(); });
             while (n0 > 3) { var bi = 0, bv = 1e9; for (var i0 = 0; i0 < n0; i0++) { var w0 = (i0 < n0 - 1 ? b0[i0] : L) - (i0 ? b0[i0 - 1] : 0); if (i0 && i0 < n0 - 1 && mix.some(function (m) { return m[i0] === 'white'; })) w0 *= 0.6; if (w0 < bv) { bv = w0; bi = i0; } } mix.forEach(function (m) { if (m.length === n0) m.splice(bi, 1); }); b0.splice(Math.min(bi, b0.length - 1), 1); n0--; }
@@ -12694,7 +12703,7 @@
               }
               if (r === 1 && !o.keep && !o.P) st.push({ cat: Q9, o: [0, 0, 0], d: [0, 0, 0], v: 0, cs: [m[0][0]], life: 0.16, tail: 0, size: R * 0.038, bright: 1.1, drain: true, g: 0 });      // 開いた瞬間の光（リスト共通）
             };
-            var HK = { orange: 1, gold: 1, yellow: 1, white: 1, silver: 1, platinum: 1 }, m0 = mix[0], cI = -1; if ({ orange: 1, gold: 1 }[m0[0]] && !((ty === 'kamuro' || ty === 'yanagi') && HK[m0[m0.length - 1]])) for (i = 1; i < m0.length && cI < 0; i++) if (!HK[m0[i]]) cI = i;
+            var HK = { cream: 1, orange: 1, gold: 1, yellow: 1, white: 1, silver: 1, platinum: 1 }, m0 = mix[0], cI = -1; if ({ orange: 1, gold: 1 }[m0[0]] && !((ty === 'kamuro' || ty === 'yanagi') && HK[m0[m0.length - 1]])) for (i = 1; i < m0.length && cI < 0; i++) if (!HK[m0[i]]) cI = i;
             var noTail = cI > 0, tcut9 = noTail ? (e.ch && e.ch.length >= cI ? e.ch[cI - 1] + 0.1 : 1.35) : 0;   // 引き先が色に変わる玉：金・橙の筋が消えてから、尾のない色の点になる
             var blink = (e.end === 'strobe' || e.end === 'crackle') ? 0 : 0, tl = e.tail;
             var ori = function (X, W) { var ti = Math.min(78, Math.abs(e.tilt || 0)) * Math.PI / 180, ro = (e.roll || 0) * Math.PI / 180, Y = W * Math.cos(ti), Z = W * Math.sin(ti); return [X * Math.cos(ro) + Y * Math.sin(ro), -X * Math.sin(ro) + Y * Math.cos(ro), Z]; };
@@ -12731,12 +12740,13 @@
               if (e.core) e.core.forEach(function (cc) { layer(26, 0.36, [cc], { P: cat(16), tl: 0.1, cnt: 0.14, dense: 1 }); });
               if (e.mid) layer(e.nm || 120, 0.7, e.mid, { P: cat(10), tl: 0.35, cnt: 0.4, dense: 1 });
             } else if (OUT[ty]) {
-              var n0 = e.n || 60; n = Math.max(96, n0); for (i = 0; i < n; i++) { var q = OUT[ty](i / n), rr = Math.hypot(q[0], q[1]) || 0.01;
-                st.push({ cat: SHAPE, d: e.tilt || e.roll ? ori(q[0] / rr, q[1] / rr) : [q[0] / rr, q[1] / rr, 0], v: V * rr, k: K, nj: 1, cs: pick(mix, Math.floor(i * n0 / n)), ch: e.ch, life: L * (1.04 + 0.12 * rnd()), tail: 2, step: 0.11, drain: 1, tw: 0.6, size: 2.1 * big, bright: 2.4, g: 0.12 }); }
+              var n0 = e.n || 60, few_ = e.n && e.n <= 40; n = few_ ? Math.round(Math.max(22, n0 * 1.15)) : Math.max(96, n0); for (i = 0; i < n; i++) { var q = OUT[ty](i / n), rr = Math.hypot(q[0], q[1]) || 0.01;
+                st.push({ cat: SHAPE, d: e.tilt || e.roll ? ori(q[0] / rr, q[1] / rr) : [q[0] / rr, q[1] / rr, 0], v: V * rr, k: K, nj: 1, cs: pick(mix, Math.floor(i * n0 / n)), ch: e.ch, life: L * (1.04 + 0.12 * rnd()), tail: 2, step: 0.11, drain: 1, tw: 0.6, size: (few_ ? 2.6 : 2.1) * big, bright: 2.4, g: 0.12 }); }
             } else if (ty === 'senrin' || ty === 'kowari') {
               var kw = ty === 'kowari', dl = e.delay != null ? e.delay : (kw ? 0.12 : 1.1); n = e.n || (kw ? 16 : 34); var r2 = e.r2 || R * (kw ? 0.34 : 0.17), L2 = e.l2 || Math.max(0.8, L - dl), Vs = r2 * 2.0;
               if (e.dot) st.push({ o: [0, 0, 0], d: [0, -1, 0], v: 3, k: 0.4, g: 0, cs: ['orange'], life: 0.7, size: 2.6, bright: 1.7, drain: true, wt: 0 });      // 親玉は小さな橙の点だけ
               if (!kw && e.mid !== 0) layer(Math.max(20, Math.round(n * 0.9)), 1, e.mid || [['orange']], { P: cat(12), tl: e.mb ? 0 : 0.2, cnt: 0.35, dense: 1, br: e.mb ? e.mb * 1.4 : 1.6, lf: (e.ft === 'thunder' || e.ml ? dl : Math.min(dl, 1.4)) / L });      // 親玉：小花が開くまでの淡い筋
+              if (e.ft === 'thunder') for (i = 0; i < 4; i++) st.push({ o: [(rnd() - 0.5) * R * 0.7, (rnd() - 0.5) * R * 0.5, 0], d: [0, -1, 0], v: 1, k: 1, g: 0, cs: ['white', 'cream'], ch: [0.4], life: 0.5 + (e.dur || 0.7) * 0.8, size: Math.min(20, 6 + R * 0.09), bright: 2.0, delay: dl + 0.08 + i * (e.dur || 0.7) * 0.22, drain: true, wt: 0 });
               ds = spin(dirs(n, 0.3)); var g_ = (1 - Math.exp(-K * (dl + 0.15)));
               for (i = 0; i < n; i++) {
                 var rr2 = (0.45 + 0.55 * Math.pow(rnd(), 0.6)) * R * (kw ? 0.62 : 0.94) * (kw ? 1 : g_ / (1 - Math.exp(-K * 1.6))), o3 = [ds[i][0] * rr2, ds[i][1] * rr2 - 1.2 * dl * dl, ds[i][2] * rr2], cs = pick(mix, i), dly = dl + (e.dur && e.ft !== 'thunder' ? e.dur * Math.min(1, Math.max(0, rr2 / (R * 0.94) * 1.15 - 0.3 + 0.2 * rnd())) : rnd() * (kw ? 0.18 : 0.38)), m2 = Math.max(9, Math.round(Math.min(30, 8 + r2 * 0.7))), dd2 = spin(dirs(m2, 0.12));
@@ -12747,9 +12757,14 @@
                 if (e.ft === 'matsuba') { dirs(10, 0.3).forEach(function (d) { st.push({ o: o3, d: d, v: r2 * 3.2, k: 2.4, cs: cs, life: L2 * (0.55 + 0.4 * rnd()), tail: 7, step: 0.035, tfall: 0.4, size: 1.1, bright: 1.1, g: 0.14, delay: dly, drain: true }); }); continue; }
                 if (e.ft === 'droop') { dirs(13, 0.3).forEach(function (d) { st.push({ o: o3, d: d, v: r2 * 2.0, k: 1.5, cs: cs.length > 1 ? cs : ['gold', 'orange'], ch: [0.9], life: L2 * (0.7 + 0.35 * rnd()), tail: 9, step: 0.085, tfall: 0.45, size: 0.95, bright: 1.0, g: 0.24, delay: dly, drain: true }); }); continue; }      // 金の短い筋が垂れる小花
                 if (e.ft === 'palm') { dirs(15, 0.3).forEach(function (d) { st.push({ o: o3, d: d, v: r2 * 1.9, k: 1.4, cs: cs, life: L2 * (0.8 + 0.25 * rnd()), tail: 14, step: 0.06, tfall: 0.5, size: 1.4, bright: 1.2, g: 0.18, delay: dly, drain: true }); }); continue; }
-                var F9 = cat(kw ? 15 : 12, 0, 1), m3 = Math.max(14, Math.round((kw ? 60 : 110) * Math.pow(Math.max(r2, 4) / 19, 1.1) * Math.min(1, 26 / n) * THIN)), d3 = spin(dirs(m3, 0.3)), t3 = e.tail != null ? e.tail * 0.6 : F9.tail;
-                for (var h = 0; h < m3; h++) { var in3 = rnd() < 0.3; st.push({ cat: F9, o: o3, d: d3[h], v: Vs * (in3 ? 0.35 + 0.45 * rnd() : 0.86 + 0.14 * rnd()), k: 1.8 + 0.4 * rnd(), nj: 1, cs: cs, life: L2 * (in3 ? 0.8 : 1.0) * (0.98 + 0.26 * rnd()), tail: Math.round(t3 / 0.11), step: 0.11, size: F9.size * Math.min(1.5, 0.75 + r2 / 50), bright: F9.bright, g: 0.12, delay: dly, drain: true }); }
+                var F9 = cat(kw ? 15 : 12, 0, 1), m3 = Math.max(14, Math.round((kw ? 60 : 110) * Math.pow(Math.max(r2, 4) / 19, 1.1) * Math.min(1, 26 / n) * THIN)), d3 = spin(dirs(m3, 0.3)), t3 = e.tail != null ? e.tail * 0.6 : F9.tail, z3 = Math.min(1.5, 0.75 + r2 / 50), b3 = Math.max(0.22, Math.min(1, SENL * r2 * r2 / (m3 * F9.size * F9.size * z3 * z3 * F9.bright)));
+                for (var h = 0; h < m3; h++) { var in3 = rnd() < 0.3; st.push({ cat: F9, o: o3, d: d3[h], v: Vs * (in3 ? 0.35 + 0.45 * rnd() : 0.86 + 0.14 * rnd()), k: 1.8 + 0.4 * rnd(), nj: 1, cs: cs, life: L2 * (in3 ? 0.8 : 1.0) * (0.98 + 0.26 * rnd()), tail: Math.round(t3 / 0.11), step: 0.11, size: F9.size * z3, bright: F9.bright * b3, g: 0.12, delay: dly, drain: true }); }
               }
+            } else if (ty === 'crackle' && e.brush) {      // 手の形の白い房：橙の点から1方向へ白く太い房が伸び、先が金に分かれて消える
+              var bA = e.brush[0] * Math.PI / 180 + (rnd() - 0.5) * 0.5, bV = V * 1.1;
+              st.push({ o: [0, 0, 0], d: [0, -1, 0], v: 2, k: 1, g: 0.02, cs: ['orange', 'white'], ch: [0.35], life: L * 0.8, size: 3.0 * big, bright: 1.7, drain: true, wt: 0 });
+              for (i = 0; i < 5; i++) { var fA = bA + (i - 2) * 0.24 + (rnd() - 0.5) * 0.1, fz = (rnd() - 0.5) * 0.5, fv = bV * (0.72 + 0.3 * rnd()); for (var h = 0; h < 7; h++) { var fs = { d: [Math.cos(fA + (rnd() - 0.5) * 0.10), Math.sin(fA + (rnd() - 0.5) * 0.10), fz + (rnd() - 0.5) * 0.14], v: fv * (0.86 + 0.18 * rnd()), k: K, cs: ['white', 'white', 'gold'], ch: [0.5, L * 0.66], life: L * (0.80 + 0.25 * rnd()), tail: 9, step: 0.11, cat: PB, drain: true, size: 1.9 * big, bright: 2.0, tw: 0.5, g: 0.16 }; st.push(fs);
+                if (h < 3) { var fq = posAt(fs, L * 0.68); dirs(4, 0.5).forEach(function (d) { st.push({ o: fq, d: d, v: R * 0.35, k: 2.0, cs: ['gold', 'orange'], ch: [0.4], life: L * 0.34, tail: 2, step: 0.11, size: 1.1 * big, bright: 1.2, g: 0.2, delay: L * 0.68 + rnd() * 0.15, drain: true, wt: 0.1 }); }); } } }
             } else if (ty === 'crackle' && e.big) {
               for (i = 0; i < (e.n || 16); i++) { var rb = R * Math.pow(rnd(), 0.5), ab = rnd() * 6.283; st.push({ o: [Math.cos(ab) * rb, Math.sin(ab) * rb, (rnd() - 0.5) * rb], d: [0, -1, 0], v: 2, k: 1, g: 0.02, cs: pick(mix, i), ch: [L * 0.5], life: L * (0.7 + 0.3 * rnd()), tail: 0, size: 3.2, bright: 2.0, delay: rnd() * 0.12, drain: true, wt: 0.1 }); }
             } else if (ty === 'crackle') {
@@ -12764,6 +12779,10 @@
             var PC = ['orange', 'gold']; if (e.pc) layer(e.pc, e.pr || 0.96, [PC], { P: cat(3), few: 1, tl: e.pl > 3 ? 3.4 : 1.3, sz: 1.25 * (e.ps || 1), g: e.pl > 7 ? 0.11 : e.pl > 3 ? 0.20 : 0.17, keep: 1, lf: e.pl ? e.pl / L : 1.05 });                    // 椰子入り牡丹：点の球の中に金の太い尾
             if (e.halo) { for (i = 0; i < e.halo[0]; i++) { var ah = i / e.halo[0] * 6.283; st.push({ d: [Math.cos(ah), Math.sin(ah), (rnd() - 0.5) * 0.3], v: V * e.halo[1], k: K, cs: ['silver', 'gold'], ch: [1.6], life: e.halo[2] * (0.95 + 0.08 * rnd()), tail: 12, step: 0.11, tfall: 0.4, size: 1.2 * big, bright: 1.2, g: 0.20 }); }      // 外側の銀の短い筋の輪が、金になって垂れながら残る
               if (e.halo[3]) st.slice(-e.halo[0]).forEach(function (s) { var q0 = posAt(s, s.life * 0.97); for (var h = 0; h < 3; h++) st.push({ o: [q0[0] + (rnd() - 0.5) * 6, q0[1] + (rnd() - 0.5) * 6, q0[2]], d: [0, -1, 0], v: 2, k: 1, g: 0, cs: ['white'], life: 0.14, size: 1.7 * big, bright: 2.2, delay: s.life * 0.96 + 0.5 * rnd(), drain: true, wt: 0.02 }); }); }
+            if (e.rainbow) st.forEach(function (s) { if (!s.o) { var yy = s.d[1] * s.v / V, xx = Math.abs(s.d[0]) * s.v / V; s.cs = [yy > 0.15 && xx < 0.32 ? 'red' : yy > 0.35 ? 'yellow' : yy > -0.25 ? 'palegreen' : yy > -0.65 ? 'aqua' : 'pink']; } });      // 場所で色が変わる輪郭
+            if (e.tufts) e.tufts.forEach(function (q) { var ta = q[0] * Math.PI / 180, tz = (rnd() - 0.5) * 0.4; for (var h = 0; h < (q[2] || 26); h++) { var a_ = ta + (rnd() - 0.5) * (q[3] || 0.75), r_ = 0.55 + 0.55 * Math.sqrt(rnd()); st.push({ cat: PB, d: [Math.cos(a_), Math.sin(a_), tz + (rnd() - 0.5) * 0.5], v: V * r_, k: K, cs: q[1], ch: q[5] || [0.5, 1.2], life: (q[4] || 2.3) * (0.85 + 0.25 * rnd()), tail: q[6] == null ? 3 : q[6], step: 0.11, drain: 1, size: 1.8 * big, bright: 2.0, tw: 0.6, g: 0.13 }); } });      // 決まった向きだけに出る房
+            if (e.weep) for (i = 0; i < e.weep[0]; i++) { var wa = i / e.weep[0] * 6.283, wo = ori(Math.cos(wa), Math.sin(wa)); st.push({ cat: cat(7), d: wo, v: V * 0.98, k: K, cs: ['gold', 'orange'], ch: [e.weep[1] * 0.6], life: e.weep[1], tail: 24, step: 0.12, drain: 1, size: 1.5 * big, bright: 1.6, g: 0.22, delay: e.weep[2] || 0 }); }      // 輪の形に並ぶ金の太い引きが、垂れながら残る
+            if (e.beads) { var n6 = e.beads[0]; for (i = 0; i < n6; i++) { var d6 = dirs(n6, 0.2)[i], s6 = { d: d6, v: V * 0.95, k: K, g: 0.10 }, o6_ = posAt(s6, e.beads[1]); st.push({ cat: SHAPE, o: o6_, d: d6, v: V * 0.10, k: 0.6, cs: [e.beads[2]], life: e.beads[3] * (0.8 + 0.4 * rnd()), tail: 0, size: 2.0 * big, bright: 2.0, g: 0.10, delay: e.beads[1], drain: true, tw: 1.2 }); } }      // ほどけて残る光の粒
             if (e.outer) layer(e.outer[0], e.outer[1], [e.outer[2]], { P: cat(16), few: 1, och: [0.5, 1.2], tl: 0, g: 0.13, lf: 2.4 / L });      // 外側へ飛ぶ点
             if (e.eye) { st.push({ o: [0, 0, 0], d: [0, -1, 0], v: 2, k: 0.4, g: 0.01, cs: [e.eye[2]], life: e.eye[1], size: 8.5, bright: 2.8, delay: e.eye[0], drain: true, wt: 0 }); st.push({ o: [0, 0, 0], d: [0, -1, 0], v: 2, k: 0.4, g: 0.01, cs: ['white'], life: e.eye[1], size: 4.5, bright: 2.8, delay: e.eye[0], drain: true, wt: 0 }); }      // 中心に1つ残る強い光
             if (e.fl0) st.push({ o: [0, 0, 0], d: [0, -1, 0], v: 2, k: 0.4, g: 0, cs: ['yellow'], life: 0.22, size: 4.0, bright: 1.9, drain: true, wt: 0 });      // 小さな黄色い閃光
@@ -12791,7 +12810,7 @@
             if (e.orb) st.forEach(function (s) { if (!s.o && s.v > V * 0.8) { s.size *= 1.5; s.bright *= 1.5; s.blink = 7 + rnd() * 6; } });
             if (e.bl) st.forEach(function (s) { s.blink = e.bl * (0.8 + 0.4 * rnd()); });
             if (e.tb) { var tb = []; st.forEach(function (s) { if (s.o || !s.v || s.tail < 6) return; for (var t = e.tb[3] || 0.4, m = 0; t < s.life * 0.92; t += e.tb[0], m++) for (var h = 0; h < 3; h++) { var o6 = cont(s, t, t + e.tb[0] * 0.8, [e.tb[1 + m % 2]], [], { size: s.size * 1.15, wt: 0.05 }), j6 = R * 0.05; o6.o = [o6.o[0] + (rnd() - 0.5) * j6, o6.o[1] + (rnd() - 0.5) * j6, o6.o[2]]; tb.push(o6); } }); st = st.concat(tb); }   // 先の房が2色で交互に点滅
-            if (e.th) { for (i = 0; i < e.th[1]; i++) { var r5 = e.th[2] * Math.pow(rnd(), 0.6), a5 = rnd() * 6.283; thunder(st, [Math.cos(a5) * r5, Math.sin(a5) * r5 * 0.9 - (e.th[5] || 0), (rnd() - 0.5) * r5], e.th[0] + rnd() * e.th[3], Math.max(6, e.th[4] || R * 0.2), 'white'); } }   // 遅れて鳴る万雷
+            if (e.th) { for (i = 0; i < e.th[1]; i++) { var r5 = e.th[2] * Math.pow(rnd(), 0.6), a5 = rnd() * 6.283; thunder(st, [Math.cos(a5) * r5, Math.sin(a5) * r5 * 0.9 - (e.th[5] || 0), (rnd() - 0.5) * r5], e.th[0] + rnd() * e.th[3], Math.max(6, e.th[4] || R * 0.2), 'white'); } if (e.th[1] > 15) { st.push({ o: [0, 0, 0], d: [0, -1, 0], v: 1, k: 1, g: 0, cs: ['cream', 'gold'], ch: [0.5], life: 1.1, size: 15 * big, bright: 2.2, delay: e.th[0] + 0.1, drain: true, wt: 0 }); } }   // 遅れて鳴る万雷
             if (e.sat) for (i = 0; i < 2; i++) { var s5 = (i ? 1 : -1) * R * 0.42, w5 = ((e.roll || 0) + 90) * Math.PI / 180, o5 = [Math.cos(w5) * s5, -Math.sin(w5) * s5, 0]; dirs(46, 0.2).forEach(function (d, j) { st.push({ o: o5, d: d, v: R * 0.42, k: 1.1, g: 0.14, cs: ['orange', pick([['blue'], ['green'], ['red']], j)[0]], ch: [0.5], life: 2.9, tail: 4, step: 0.05, size: 1.2, bright: 1.2, drain: true, delay: 0 }); }); }
             /* 消え方：星の位置で点滅（ストロボ）・白くはじける */
             if (e.end === 'strobe' || e.end === 'crackle') {
@@ -12808,14 +12827,14 @@
         /* のぼりの尾：玉のすぐ後ろに続く、切れ目のない1本の光の筋。先は白く明るく、後ろほど細く消える */
         /* のぼり玉の尾：線ではなく、のぼる途中でこぼれた火の粉の集まり。火の粉はその場に取り残され、散りながら落ち、ちらちら光って消える。
            頭のすぐ下だけは、燃えている光がにじんで短くつながる */
-        function riser(sh, c, len, size) {
-          var fu = sh.fuse, big = size / 1.6, q = (typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.55 : 1), n = Math.max(10, Math.round(fu * (34 + 58 * size) * q)), hot = [0, 1, 2].map(function (h) { return c[h] + (1 - c[h]) * 0.55; }), emb = [Math.min(1, c[0] * 0.80 + 0.12), c[1] * 0.50, c[2] * 0.34], sw = rnd() * 6.28, i = 0;
+        function riser(sh, c, len, size, keep) {      // keep：尾が残る秒（太い金の昇り尾など）
+          var fu = sh.fuse, big = size / 1.6, q = (typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.55 : 1), n = Math.max(10, Math.round(fu * (34 + 58 * size) * q * (keep ? 2.6 : 1))), hot = [0, 1, 2].map(function (h) { return c[h] + (1 - c[h]) * 0.55; }), emb = [Math.min(1, c[0] * 0.80 + 0.12), c[1] * 0.50, c[2] * 0.34], sw = rnd() * 6.28, i = 0;
           sparkPool.spawn(n, function (j) {
-            var u = (i++ + rnd()) / n, t = 0.04 + u * (fu - 0.08), f = sh.rk ? (1 - Math.exp(-sh.rk * t)) / sh.rk : t, e = sh.rk ? Math.exp(-sh.rk * t) : 1, p3 = j * 3, p4 = j * 4, r = rnd(), sp = 0.10 + 0.16 * rnd(), jt = 1.1 + 1.6 * big, a = rnd() * 6.283, m = Math.sqrt(rnd()) * jt, L1 = (0.32 + 1.35 * r * r * r) * (0.55 + 0.45 * len) * (1 - 0.35 * u);
+            var u = (i++ + rnd()) / n, t = 0.04 + u * (fu - 0.08), f = sh.rk ? (1 - Math.exp(-sh.rk * t)) / sh.rk : t, e = sh.rk ? Math.exp(-sh.rk * t) : 1, p3 = j * 3, p4 = j * 4, r = rnd(), sp = 0.10 + 0.16 * rnd(), jt = 2.4 + 3.6 * big, a = rnd() * 6.283, m = Math.sqrt(rnd()) * jt, L1 = (0.32 + 1.35 * r * r * r) * (0.55 + 0.45 * len) * (1 - 0.35 * u); if (keep) { L1 = keep * (0.35 + 0.75 * rnd()); m *= 0.55 + 0.5 * rnd(); }
             sparkPool.pos[p3] = sh.x + sh.vx * f + Math.sin(sw + t * 9) * 0.25 * big; sparkPool.pos[p3 + 1] = 1 + sh.vy * f - 4.9 * sh.rg * t * t; sparkPool.pos[p3 + 2] = sh.z + sh.vz * f;
             sparkPool.vel[p3] = sh.vx * e * sp + Math.cos(a) * m; sparkPool.vel[p3 + 1] = (sh.vy * e - 9.8 * sh.rg * t) * sp - 1.5 * rnd(); sparkPool.vel[p3 + 2] = sh.vz * e * sp + Math.sin(a) * m;
             for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = hot[h]; sparkPool.col2[p3 + h] = c[h]; sparkPool.col3[p3 + h] = emb[h]; }
-            sparkPool.misc[p4] = 1.5; sparkPool.misc[p4 + 1] = 0.30; sparkPool.misc[p4 + 2] = 5; sparkPool.misc[p4 + 3] = (0.55 + 1.25 * rnd() * rnd()) * (1 - 0.30 * u);
+            sparkPool.misc[p4] = 4.5; sparkPool.misc[p4 + 1] = 0.30; sparkPool.misc[p4 + 2] = 5; sparkPool.misc[p4 + 3] = (0.55 + 1.25 * rnd() * rnd()) * (1 - 0.30 * u);
             sparkPool.fx[p4] = Math.max(0.02, L1 * 0.18); sparkPool.fx[p4 + 1] = -(900 + Math.max(0.03, L1 * 0.55)); sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
             sparkPool.birth[j] = sh.birth + t; sparkPool.life[j] = L1; sparkPool.size[j] = (0.55 + 0.75 * rnd()) * (0.72 + 0.28 * big); sparkPool.seed[j] = rnd();
           });
@@ -12857,10 +12876,51 @@
             var sh = launchShell({ x: p[0] - ln, z: p[1], vx: ln / DF, vz: 0, vy: vy, rk: RK, rg: RG, fuse: Math.max(0.05, bt - effT()), quiet: e.R < 45, big: e.R > 200,
               trailEvery: 99, trailSize: e.R > 100 ? 1.5 : 1.15, trailBright: 0.95, trailLife: e.R > 45 ? 1.7 : 1.15, trailColor: rise && rise !== 'none' ? col(rise) : [1, 0.72, 0.42], trailDieAtBurst: false,
               shellColor: e.rh ? col(e.rh) : (rise && rise !== 'none' ? col(rise) : [1, 0.8, 0.5]), shellBright: rise === 'none' ? 0 : 1.6, shellSize: (e.R > 100 ? 2.6 : 1.8) * (e.rh ? 1.5 : 1) });
-            if (rise !== 'none') riser(sh, rise ? col(rise) : [1, 0.72, 0.42], e.R > 200 ? 2.0 : e.R > 100 ? 1.5 : e.R > 45 ? 1.15 : 0.8, e.R > 200 ? 2.6 : e.R > 100 ? 2.1 : 1.6);
+            if (rise !== 'none') riser(sh, rise ? col(rise) : [1, 0.72, 0.42], e.R > 200 ? 2.0 : e.R > 100 ? 1.5 : e.R > 45 ? 1.15 : 0.8, e.rk ? 2.8 : e.R > 200 ? 2.6 : e.R > 100 ? 2.1 : 1.6, e.rk);
             sh.fw = Math.max(0.15, Math.min(6, Math.pow(e.R / 70, 1.5))); sh.isSanjaku = e.R > 300;      // 自動カメラの追う重み（大玉ほど強く）と、正三尺玉の印
             sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); fn(q.x, q.y, q.z); LAG = 0; puff(q.x, q.y, q.z, e.R, e.thin); };
             (e.rf || []).forEach(function (f) { at(bt + f[0], function () { var q = shellPosAt(sh, effT()), s9 = []; for (var i = 0; i < 9; i++) { var a = (rnd() - 0.5) * 2.2; s9.push({ d: [Math.sin(a), Math.cos(a), (rnd() - 0.5) * 1.2], v: f[1] * 1.9, k: 1.5, g: 0.10, cs: ['white', f[2]], ch: [0.3], life: f[3] * (0.75 + 0.35 * rnd()), tail: 10, step: 0.05, tfall: 0.6, size: 1.2, bright: 1.2 }); } emit(q.x, q.y, q.z, s9, 0); }); });   // 昇曲導：のぼりの途中で開く小花
+          });
+        }
+        /* 仕掛けの火の粉：昇る星が通った道すじに火の粉をこぼす。火の粉はその場に取り残されて散り、重力で落ちながら、ちらちら光って消える（線では描かない）
+           q {burn:こぼし続ける秒, keep:火の粉が残る秒, fall:落ちやすさ, n:1つの星がこぼす数, wd:散る速さ, sz:粒の大きさ, br:明るさ, lg:残り方（0＝ばらばら、1＝先ほど長く残る）} */
+        function shed(x, y0, z, st, q) {
+          LOAD *= Math.exp(-Math.max(0, T - LOADT) / 3); if (T < LOADT) LOAD = 0; LOADT = T;
+          var th = (LOAD > LCAP ? 0.35 : LOAD > LCAP * 0.6 ? 0.6 : 1) * Math.max(0.55, typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.5 : 1);
+          st.forEach(function (s) {
+            var k = s.k || 1, g = s.g == null ? 0.15 : s.g, burn = Math.max(0.15, Math.min(q.burn, s.life * 0.98)), n = Math.max(8, Math.round(q.n * th)), cs = s.cs, c0 = col(cs[0]), c1 = col(cs[1] || cs[0]), c2 = col(cs[2] || cs[1] || cs[0]), i = 0, dl0 = s.delay || 0, lj = 0.88 + 0.24 * rnd(), one = cs.length < 2;
+            LOAD += n;
+            sparkPool.spawn(n, function (j) {
+              var u = (i++ + rnd()) / n, t = burn * u, p = posAt(s, t), e = Math.exp(-k * t), p3 = j * 3, p4 = j * 4, r = rnd(), a = rnd() * 6.283, b = rnd() * 2 - 1, m = q.wd * Math.sqrt(rnd()), bq = Math.sqrt(1 - b * b), ih = 0.25 + 0.75 * rnd(), late = u > 0.45, L1 = (q.lg ? Math.max(0.25, q.keep * (0.34 + 0.66 * Math.pow(u, 0.7)) * lj * (0.55 + 0.5 * r) - t) : q.keep * (0.22 + 1.05 * r * r)) + 0.12;
+              sparkPool.pos[p3] = x + p[0]; sparkPool.pos[p3 + 1] = y0 + p[1]; sparkPool.pos[p3 + 2] = z + p[2];
+              sparkPool.vel[p3] = s.d[0] * s.v * e * ih + Math.cos(a) * bq * m; sparkPool.vel[p3 + 1] = (s.d[1] * s.v * e - 9.8 * g * t) * ih + b * m; sparkPool.vel[p3 + 2] = (s.d[2] || 0) * s.v * e * ih + Math.sin(a) * bq * m;
+              var A = late && !one ? c1 : c0, B = one ? c0 : late ? c2 : c1;
+              for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = A[h] + (1 - A[h]) * (one ? 0.26 : 0.18); sparkPool.col2[p3 + h] = one ? A[h] : B[h]; sparkPool.col3[p3 + h] = (one ? A[h] : c2[h]) * [0.72, 0.52, 0.48][h]; }
+              sparkPool.misc[p4] = 3.6; sparkPool.misc[p4 + 1] = q.fall * (0.7 + 0.6 * rnd()); sparkPool.misc[p4 + 2] = 6; sparkPool.misc[p4 + 3] = q.br * (0.45 + 1.25 * rnd() * rnd());
+              sparkPool.fx[p4] = Math.max(0.02, L1 * 0.25); sparkPool.fx[p4 + 1] = -(900 + Math.max(0.03, L1 * 0.62)); sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
+              sparkPool.birth[j] = T + dl0 + t; sparkPool.life[j] = L1; sparkPool.size[j] = q.sz * (0.6 + 0.8 * rnd()); sparkPool.seed[j] = rnd();
+            });
+          });
+        }
+        /* 噴水：根もとから細かい火の粉が勢いよく吹き上がり、頂点で開いて、放物線を描いて落ちる */
+        function spray(x, y0, z, g, H, le, a0, cs, dur) {
+          LOAD *= Math.exp(-Math.max(0, T - LOADT) / 3); if (T < LOADT) LOAD = 0; LOADT = T;
+          var n = Math.round((g.n ? Math.max(26, g.n * 4) : 48) * (dur / 0.16) * (LOAD > LCAP ? 0.35 : LOAD > LCAP * 0.6 ? 0.6 : 1) * Math.max(0.55, typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.5 : 1)), k = 0.55, gv = 0.62, up = Math.max(0.55, Math.min(2.2, Math.sqrt(H / 22))), v0 = (H + 4.9 * gv * up * up) / ((1 - Math.exp(-k * up)) / k), sz = Math.max(0.55, Math.min(1.5, 0.5 + H / 70)), cone = Math.max(0.10, a0);
+          LOAD += n;
+          sparkPool.spawn(n, function (j) {
+            var p3 = j * 3, p4 = j * 4, f = 0.42 + 0.60 * Math.sqrt(rnd()), w = (rnd() + rnd() - 1) * cone, an = le + w, dz = (rnd() + rnd() - 1) * Math.min(0.35, cone), v = v0 * f * (1 - 0.25 * Math.abs(w) / (cone + 0.01)), L1 = up * (0.75 + 1.05 * rnd()) * (0.6 + 0.4 * f), c = cs[(rnd() * cs.length) | 0], c0 = col(c[0]), c1 = col(c[1] || c[0]), c2 = col(c[c.length - 1]);
+            sparkPool.pos[p3] = x + (rnd() - 0.5) * 0.6; sparkPool.pos[p3 + 1] = y0; sparkPool.pos[p3 + 2] = z + (rnd() - 0.5) * 0.6;
+            sparkPool.vel[p3] = Math.sin(an) * v; sparkPool.vel[p3 + 1] = Math.cos(an) * v; sparkPool.vel[p3 + 2] = dz * v;
+            for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = c0[h] + (1 - c0[h]) * 0.16; sparkPool.col2[p3 + h] = c1[h]; sparkPool.col3[p3 + h] = c2[h] * [0.80, 0.58, 0.52][h]; }
+            sparkPool.misc[p4] = k; sparkPool.misc[p4 + 1] = gv * (0.85 + 0.3 * rnd()); sparkPool.misc[p4 + 2] = g.bl ? 14 : 7; sparkPool.misc[p4 + 3] = (0.40 + 1.0 * rnd() * rnd()) * Math.min(1, 26 / (n * 0.16 / dur) + 0.10) * (cone > 0.4 ? 0.8 : 1);
+            sparkPool.fx[p4] = Math.max(0.02, L1 * 0.22); sparkPool.fx[p4 + 1] = -(700 + Math.max(0.03, L1 * 0.62)); sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
+            sparkPool.birth[j] = T + rnd() * dur; sparkPool.life[j] = L1; sparkPool.size[j] = sz * (0.42 + 0.55 * rnd()); sparkPool.seed[j] = rnd();
+          });
+          sparkPool.spawn(2, function (j) {      // 噴き出し口の明るい光
+            var p3 = j * 3, p4 = j * 4, c0 = col(cs[0][0]); sparkPool.pos[p3] = x; sparkPool.pos[p3 + 1] = y0 + H * 0.03; sparkPool.pos[p3 + 2] = z; sparkPool.vel[p3] = 0; sparkPool.vel[p3 + 1] = H * 0.12; sparkPool.vel[p3 + 2] = 0;
+            for (var h = 0; h < 3; h++) sparkPool.col[p3 + h] = sparkPool.col2[p3 + h] = sparkPool.col3[p3 + h] = c0[h] + (1 - c0[h]) * 0.55;
+            sparkPool.misc[p4] = 2; sparkPool.misc[p4 + 1] = 0; sparkPool.misc[p4 + 2] = 9; sparkPool.misc[p4 + 3] = 0.8; sparkPool.fx[p4] = 0; sparkPool.fx[p4 + 1] = -790; sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
+            sparkPool.birth[j] = T + rnd() * dur * 0.5; sparkPool.life[j] = dur * 1.6; sparkPool.size[j] = sz * 2.2; sparkPool.seed[j] = rnd();
           });
         }
         /* 地上の仕掛け：g {t0,t1,kind,xs,H,c,every,n,ang,lean} 同じ組は同時に出る */
@@ -12879,15 +12939,17 @@
                   add(an, 0.98 + 0.20 * Math.max(0, Math.min(1, (a0 * 57.3 - 35) / 30)), 0, { tail: 14, size: 1.5 }); } }     // 扇：どの向きも同じ速さ＝先端が丸い弧（半円）にそろう
                 else if (g.kind === 'cross') { n = g.n || 2; for (i = 0; i < n; i++) { an = (i % 2 ? 1 : -1) * a0 * (1 - 0.18 * Math.floor(i / 2)); add(an, 1.12, 0, { tail: 18, size: 1.7, o: ms ? [(i % 2 ? -1 : 1) * 0.21 * H, 0, 0] : null }); } }     // 交差：左右に離れた足元から内向きに1本ずつ＝X字
                 else if (g.kind === 'arch') { n = g.n || 1; for (i = 0; i < n; i++) { an = (g.lean != null ? le : (xi % 2 ? -1 : 1) * 0.75) + (i - (n - 1) / 2) * 0.12; add(an, 1.15, 0, { tail: 24, size: 1.7, lf: 1.9 }); } }
-                else if (g.kind === 'fountain') { n = g.n || 9; for (i = 0; i < n; i++) add(le + (rnd() * 2 - 1) * (g.ang != null ? a0 : 0.16), 0.72 + 0.32 * rnd(), (rnd() - 0.5) * 0.2, { tail: 5, size: 1.3, lf: 1.1 }); }
+                else if (g.kind === 'fountain') { spray(p[0], y0, p[1], g, H, le, g.ang != null ? a0 : 0.16, g.c.length === g.xs.length ? [g.c[xi]] : g.c, step); if (m % 9 === 0) { Audio3D.fan(p[0], p[1]); haze(p[0], y0, p[1], H); } return; }
                 else { n = g.n || 1; for (i = 0; i < n; i++) add(le + (tuft ? (i / (n - 1) * 2 - 1) * a0 : (rnd() - 0.5) * (g.ang != null ? 2 * a0 : 0.10)), tuft ? 0.78 + 0.27 * rnd() : 0.95 + 0.12 * rnd(), tuft ? (rnd() - 0.5) * 0.10 : 0, { tail: 16, size: tuft ? 1.7 : 2.4, lf: 1.2 }); }
                 var ex = []; st.forEach(function (s, si) {
                   if (g.flame) { if (!g.ft) s.tail = 0; s.tip = ['white', 'red']; s.hd = 1.2; s.size *= 1.25; ex.push({ d: s.d, v: s.v, k: s.k, g: s.g, nj: 1, cs: ['red'], life: s.life, tail: 0, size: 4.4, bright: 0.85, drain: true, wt: 0 }); s.nj = 1; }      // 先が赤い炎の玉のまま、上がりきっても燃えて漂う
-                  if (emb) for (var qe = 1, Ne = 22, lj = 0.9 + 0.2 * rnd(); qe <= Ne; qe++) { var fe = qe / Ne, tq9 = function (f) { return up * 1.35 * f * (0.55 + 0.45 * f); }, te = tq9(fe); ex.push(seg(s, tq9((qe - 1) / Ne), te, { g: 0.012, cs: s.cs, ch: s.ch ? s.ch.map(function (z) { return Math.max(0.05, z - te); }) : null, life: Math.max(0.3, (0.30 + 0.68 * Math.pow(fe, 0.7)) * g.life * lj - te), size: 1.35 - 0.35 * fe, bright: 0.8, hd: 0.8, wt: 0.2 })); }
-                  if (g.weep) for (var q7 = 1, l7 = 0.92 + 0.16 * rnd(); q7 <= 22; q7++) { var f7 = q7 / 22, t7 = up * 1.7 * f7; ex.push(seg(s, up * 1.7 * (q7 - 1) / 22, t7, { g: 0.10, cs: ['white', 'gold', 'orange'], ch: [0.7, 3.2], life: Math.max(0.4, g.life * (0.55 + 0.42 * f7) * l7 - t7), size: 1.25, bright: 0.9, hd: 0.8, wt: 0.2 })); }      // 垂れながら残る扇
-                  if (g.stay) for (var q = 1, l8 = 0.85 + 0.2 * rnd(); q <= 20; q++) { var tq = up * 1.15 * q / 20; ex.push(seg(s, up * 1.15 * (q - 1) / 20, tq, { g: 0.02, cs: ['white', 'gold'], ch: [0.6], life: Math.max(0.3, g.stay * l8 - tq), size: 1.2, bright: 1.1 })); }   // 空に残る筋
                   if (g.tip) { var tt = up * (g.tip[3] || 0.95), o2 = posAt(s, tt); dirs(g.tip[4] || 12, 0.3).forEach(function (d, h) { ex.push({ o: o2, d: d, v: g.tip[1] * 2.2, k: 2.1, g: 0.12, cs: g.tip[0].length > 1 ? [g.tip[0][h % g.tip[0].length]] : g.tip[0], life: g.tip[2] * (0.7 + 0.4 * rnd()), delay: (s.delay || 0) + tt, drain: true, tail: 1, step: 0.05, size: 1.2, bright: 1.4, blink: g.tip[5] || 0 }); }); s.life = tt + 0.1; }   // 筋の先で開く小花
                 }); st = st.concat(ex);
+                if (!g.drops && !(g.flame && !g.ft)) {      // 火の粉。残る秒は、動画で測った筋の長さ（tl）・残る秒（stay・寿命）から
+                  var sp9 = st.filter(function (s) { return !s.o || g.kind === 'cross'; }).filter(function (s) { return !s.drain; }), H5 = Math.max(0.6, Math.min(1.9, 0.55 + H / 75)), lng = g.weep || emb || g.stay, few9 = sp9.length < 5, cm = g.kind === 'comet' && !tuft;
+                  var Q5 = { burn: g.weep ? up * 1.7 : emb ? up * 1.35 : ms ? Math.min(g.life, up * 1.25) : up * 1.1, keep: g.weep ? g.life : emb ? g.life : g.stay ? g.stay + up * 0.5 : ms ? Math.max(0.3, Math.min(2.4, TS * 1.15)) : up * 0.55, fall: g.weep ? 0.16 : lng ? 0.05 : 0.38, n: (lng ? 150 : ms ? 105 : 90) * (few9 ? 1.6 : 1) * (cm ? 1.25 : 1) * Math.max(0.6, Math.min(1.5, H / 60)), wd: (cm ? 5.0 : 3.4) * Math.sqrt(H5), sz: (cm ? 0.56 : 0.46) * H5, br: (cm ? 1.7 : 1.45) * (g.gn ? Math.min(1.3, Math.max(0.5, g.gn)) : 1), lg: lng ? 1 : 0 };
+                  shed(p[0], y0, p[1], sp9, Q5); st.forEach(function (s) { if (sp9.indexOf(s) >= 0) { s.tail = 0; s.size *= 0.92; } });
+                }
                 emit(p[0], y0, p[1], st, H * H * (g.kind === 'fan' ? 1.0 : 0.5) * (g.gn || 1)); if (m % 3 === 0) { Audio3D.fan(p[0], p[1]); haze(p[0], y0, p[1], H); }
               });
             });
