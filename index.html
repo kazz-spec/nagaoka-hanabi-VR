@@ -1785,7 +1785,7 @@
         depthWrite: false, fog: false
       });
       var rib2 = new THREE.Mesh(lg2, lm2);
-      rib2.position.set(sx, 13.95, -7);
+      rib2.position.set(sx, 13.95, 65);
       rib2.renderOrder = 5;
       niagaraLineGroupOte.add(rib2);
     });
@@ -9243,7 +9243,7 @@
       SHOW_SEGMENTS.filter(function (s) { return s.kind === 'niagaraSM'; }).map(function (s) { return SHOW_DAY === '0802' ? [s.t + 15.5, s.t + 73.5] : [s.t, s.t + s.dur - 4]; }));   // 19:25 ナイアガラ超大型スターマイン   // 正三尺玉（20:30／21:00）の打ち上げに連動
     var NIAGARA_BRIDGES = [
       { x: 0,    side: 5.9, y: 10.0, z0: -425, z1: 214, ps: 65.38 },   // 長生橋（延長約650m：右岸の水際から左岸側の橋の端まで）
-      { x: 1100, side: 12.6, y: 13.8, z0: -332, z1: 318, ps: 65 }   // 大手大橋（幅員25m：欄干の両縁）
+      { x: 1100, side: 12.6, y: 13.8, z0: -260, z1: 390, ps: 65 }   // 大手大橋（幅員25m：欄干の両縁。右岸の水際から左岸側へ約650m）
     ];
     var V4_NIA = [];   // [開始, 終わり, 色（[r,g,b] または 'rainbow'）]
     function v4Nia(zz) {
