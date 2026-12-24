@@ -621,6 +621,85 @@
         '}'
       ].join('\n')
     });
+    /* 月と金星。ワールドの +X は実方位 340.2°。演目の間の時刻の早送りで急に動かないよう、
+       19:20〜21:25 の時刻をならした「空の時刻」で動かす（最後の目印からは実時間） */
+    var MOON_TAB = {"0802":[[1140,75.07,-19.42,115.4,26.8,0.859,0.256,254.84,21.46],[1150,76.66,-17.53,115.8,27.2,0.859,0.2561,256.54,19.53],[1160,78.22,-15.63,116.3,27.7,0.858,0.2563,258.2,17.6],[1170,79.76,-13.72,116.6,28.0,0.858,0.2564,259.83,15.66],[1180,81.27,-11.8,117.0,28.4,0.857,0.2566,261.44,13.7],[1190,82.76,-9.88,117.2,28.6,0.857,0.2567,263.01,11.74],[1200,84.24,-7.94,117.4,28.8,0.856,0.2569,264.57,9.78],[1210,85.7,-6.0,117.6,29.0,0.856,0.257,266.11,7.82],[1220,87.15,-4.05,117.7,29.1,0.855,0.2572,267.65,5.87],[1230,88.6,-2.1,117.8,29.2,0.855,0.2574,269.17,3.93],[1240,90.04,-0.15,117.8,29.2,0.854,0.2575,270.69,2.04],[1250,91.48,1.62,117.7,29.2,0.854,0.2577,272.2,0.27],[1260,92.93,3.46,117.7,29.1,0.853,0.2578,273.72,-1.71],[1270,94.38,5.35,117.5,29.0,0.853,0.258,275.25,-3.7],[1280,95.85,7.27,117.4,28.8,0.852,0.2582,276.79,-5.67],[1290,97.32,9.19,117.1,28.6,0.852,0.2583,278.34,-7.64],[1300,98.82,11.11,116.9,28.3,0.851,0.2585,279.91,-9.6],[1310,100.33,13.04,116.5,28.0,0.851,0.2586,281.5,-11.56],[1320,101.87,14.95,116.1,27.6,0.85,0.2588,283.11,-13.5],[1330,103.44,16.86,115.7,27.2,0.85,0.259,284.76,-15.43],[1340,105.04,18.76,115.2,26.7,0.849,0.2591,286.44,-17.34],[1350,106.68,20.65,114.6,26.1,0.849,0.2593,288.15,-19.24],[1360,108.36,22.52,114.0,25.5,0.848,0.2594,289.92,-21.12]],"0803":[[1140,62.6,-23.12,110.2,21.7,0.779,0.2582,254.49,21.08],[1150,64.39,-21.38,111.1,22.6,0.778,0.2583,256.19,19.16],[1160,66.12,-19.61,111.9,23.5,0.777,0.2584,257.85,17.23],[1170,67.81,-17.82,112.7,24.3,0.777,0.2586,259.49,15.29],[1180,69.46,-16.01,113.4,25.0,0.776,0.2587,261.09,13.34],[1190,71.08,-14.17,114.1,25.7,0.776,0.2589,262.67,11.38],[1200,72.65,-12.32,114.7,26.3,0.775,0.259,264.23,9.42],[1210,74.2,-10.46,115.3,26.8,0.774,0.2592,265.77,7.46],[1220,75.72,-8.58,115.8,27.3,0.774,0.2594,267.3,5.51],[1230,77.22,-6.68,116.3,27.8,0.773,0.2595,268.82,3.58],[1240,78.7,-4.78,116.7,28.2,0.772,0.2597,270.34,1.71],[1250,80.16,-2.86,117.0,28.6,0.772,0.2598,271.86,-0.09],[1260,81.61,-0.94,117.3,28.9,0.771,0.26,273.38,-2.07],[1270,83.05,0.89,117.6,29.1,0.771,0.2602,274.91,-4.06],[1280,84.48,2.68,117.8,29.3,0.77,0.2603,276.44,-6.03],[1290,85.91,4.55,118.0,29.5,0.769,0.2605,278.0,-8.0],[1300,87.34,6.46,118.1,29.6,0.769,0.2607,279.56,-9.97],[1310,88.77,8.38,118.2,29.7,0.768,0.2608,281.15,-11.92],[1320,90.21,10.32,118.2,29.7,0.767,0.261,282.77,-13.87],[1330,91.65,12.27,118.2,29.7,0.767,0.2612,284.42,-15.8],[1340,93.11,14.21,118.1,29.6,0.766,0.2613,286.1,-17.72],[1350,94.59,16.16,118.0,29.5,0.766,0.2615,287.81,-19.62],[1360,96.09,18.11,117.8,29.3,0.765,0.2616,289.58,-21.5]]};
+    var moonMesh = null, venusMesh = null, skyClockTab = null;
+    (function buildMoon() {
+      var VS = 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+      var mm = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uLit: { value: new THREE.Vector3(0, 0, 1) }, uN: { value: new THREE.Vector2(0, 1) }, uCol: { value: new THREE.Color(1, 1, 1) }, uAmt: { value: 0 }, uPhase: { value: 1 } },
+        vertexShader: VS,
+        fragmentShader: [
+          'varying vec2 vUv; uniform vec3 uLit; uniform vec2 uN; uniform vec3 uCol; uniform float uAmt; uniform float uPhase;',
+          'float sea(vec3 m, float lon, float lat, float r){ lon *= 0.0174533; lat *= 0.0174533; vec3 c = vec3(sin(lon) * cos(lat), sin(lat), cos(lon) * cos(lat)); return smoothstep(r * 1.25, r * 0.65, distance(m, c)); }',
+          'void main(){',
+          '  vec2 p = vUv * 7.0; float r = length(p);',                       // 板は月の半径の7倍（まわりの淡い光のぶん）
+          '  float aa = max(fwidth(r), 0.02);',
+          '  float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa * 0.35, r);',
+          '  vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r)));',
+          '  float d = dot(n, uLit), lit = smoothstep(-0.02, 0.10 + aa * 0.6, d) * pow(max(d, 0.0), 0.28);',   // 欠けぎわだけ暗く、面はほぼ一様に明るい
+          '  vec3 m = vec3(dot(p, vec2(uN.y, -uN.x)), dot(p, uN), n.z);',     // 月面の向き（右＝危難の海の側、上＝月の北）
+          '  float s = 0.0;',
+          '  s = max(s, sea(m, -16.0, 33.0, 0.30)); s = max(s, sea(m, 18.0, 28.0, 0.19)); s = max(s, sea(m, 31.0, 8.0, 0.23)); s = max(s, sea(m, 59.0, 17.0, 0.12));',
+          '  s = max(s, sea(m, 51.0, -6.0, 0.18)); s = max(s, sea(m, 34.0, -15.0, 0.10)); s = max(s, 0.9 * sea(m, -55.0, 20.0, 0.30)); s = max(s, 0.85 * sea(m, -42.0, 0.0, 0.28));',
+          '  s = max(s, 0.8 * sea(m, -18.0, -18.0, 0.22)); s = max(s, sea(m, -39.0, -24.0, 0.12)); s = max(s, 0.6 * sea(m, 0.0, 57.0, 0.13));',
+          '  float alb = 1.0 - 0.36 * s + 0.12 * sea(m, -11.0, -43.0, 0.10);',
+          '  vec3 c = uCol * disc * lit * alb * alb * 0.62;',
+          '  float edge = clamp((7.0 - r) / 6.0, 0.0, 1.0);',
+          '  c += uCol * vec3(1.0, 0.9, 0.8) * uPhase * edge * edge * (0.050 * exp(-max(r - 1.0, 0.0) * 1.2) + 0.012);',      // 月のまわりの淡い光
+          '  gl_FragColor = vec4(c * uAmt, 1.0);',
+          '}'].join('\n')
+      });
+      moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mm);
+      var vm = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uCol: { value: new THREE.Color(1, 1, 1) }, uAmt: { value: 0 } }, vertexShader: VS,
+        fragmentShader: 'varying vec2 vUv; uniform vec3 uCol; uniform float uAmt; void main(){ float r = length(vUv), e = max(0.0, 1.0 - r); gl_FragColor = vec4(uCol * uAmt * (3.4 * smoothstep(0.24, 0.06, r) + 0.26 * e * e * e), 1.0); }'
+      });
+      venusMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), vm);
+      [moonMesh, venusMesh].forEach(function (q) { q.frustumCulled = false; q.renderOrder = 1; q.visible = false; scene.add(q); });
+    })();
+    function skyClock(t) {   // ショーの時計 t → 空の時刻（分）
+      if (!skyClockTab) {
+        var C = window.__clockC, p = [];
+        if (!C || !C.length) return 19 * 60 + 20;
+        for (var i = 0; i < C.length; i++) p.push([ACTS[i].start, C[i]]);
+        var L = p[p.length - 1], at = function (x) {
+          if (x <= p[0][0]) return p[0][1] + (x - p[0][0]);
+          for (var k = 1; k < p.length; k++) if (x < p[k][0]) return p[k - 1][1] + (x - p[k - 1][0]) / (p[k][0] - p[k - 1][0]) * (p[k][1] - p[k - 1][1]);
+          return L[1] + (x - L[0]);
+        };
+        skyClockTab = [];
+        for (var x = 0; x <= L[0] + 900; x += 20) { var s = 0, w = 0; for (var h = -600; h <= 600; h += 40) { var g = Math.exp(-h * h / (2 * 240 * 240)); s += at(x + h) * g; w += g; } skyClockTab.push(s / w); }   // 前後約4分でならす＝早送りで跳ばない
+      }
+      var q = Math.max(0, Math.min(skyClockTab.length - 1.001, t / 20)), a = Math.floor(q);
+      return (skyClockTab[a] + (skyClockTab[a + 1] - skyClockTab[a]) * (q - a)) / 60;
+    }
+    function skyWarm(alt, out, base) {   // 低いほど赤く暗く（地平線近くの空気の厚み）
+      var k = 1 / Math.sin(Math.max(0.6, alt + 7.3 / (alt + 5.1)) * Math.PI / 180); k = Math.min(k, 26);
+      out.setRGB(base[0] * Math.exp(-0.020 * k), base[1] * Math.exp(-0.052 * k), base[2] * Math.exp(-0.105 * k));
+    }
+    var skyV = new THREE.Vector3(), SKY_NORTH = 340.2;
+    function placeSky(mesh, az, alt, half) {
+      var a = (az - SKY_NORTH) * Math.PI / 180, e = alt * Math.PI / 180, R0 = 5900;
+      camera.getWorldPosition(skyV);
+      mesh.position.set(skyV.x + Math.cos(a) * Math.cos(e) * R0, skyV.y + Math.sin(e) * R0, skyV.z + Math.sin(a) * Math.cos(e) * R0);
+      mesh.lookAt(skyV); mesh.scale.setScalar(R0 * Math.tan(half * Math.PI / 180));
+    }
+    function updateMoon() {
+      var tb = MOON_TAB[SHOW_DAY]; if (!tb || !moonMesh) return;
+      var on = !testMode, mn = skyClock(effT()), q = Math.max(0, Math.min(tb.length - 1.001, (mn - tb[0][0]) / 10)), i = Math.floor(q), f = q - i, v = tb[i].map(function (x, k) { return x + (tb[i + 1][k] - x) * f; });
+      moonMesh.visible = on && v[2] > -0.6;
+      if (moonMesh.visible) {
+        var u = moonMesh.material.uniforms, b = v[3] * Math.PI / 180, n = v[4] * Math.PI / 180, cs = 2 * v[5] - 1, sn = Math.sqrt(Math.max(0, 1 - cs * cs));
+        u.uLit.value.set(-Math.sin(b) * sn, Math.cos(b) * sn, cs); u.uN.value.set(-Math.sin(n), Math.cos(n)); u.uPhase.value = v[5];
+        skyWarm(v[2], u.uCol.value, [1.55, 1.50, 1.42]); u.uAmt.value = 1; placeSky(moonMesh, v[1], v[2], v[6] * 7);
+      }
+      venusMesh.visible = on && v[8] > -0.4;
+      if (venusMesh.visible) { var w = venusMesh.material.uniforms; skyWarm(v[8], w.uCol.value, [1.25, 1.22, 1.12]); w.uAmt.value = 1; placeSky(venusMesh, v[7], v[8], 0.42); }
+    }
     var FOG_NIGHT = new THREE.Color(0x02040a), FOG_DUSK = new THREE.Color(0x101a33);
     var sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 16), skyMat);
     scene.add(sky);
@@ -15964,6 +16043,7 @@
         scene.fog.color.copy(FOG_NIGHT).lerp(FOG_DUSK, dusk);
         var starA = 1 - 0.85 * dusk;
         for (var si = 0; si < starMats.length; si++) starMats[si].uniforms.uStarAlpha.value = starA;
+        updateMoon();
         /* 平面反射：鏡像シーンを描いてから本描画の画素係数へ戻す */
         updateReflectionCamera();
         renderReflection(pf);
