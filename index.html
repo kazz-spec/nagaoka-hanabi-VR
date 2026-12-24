@@ -116,6 +116,11 @@
         padding: 6px 9px; border-radius: 7px; color: rgba(223,231,245,.72); background: rgba(7,11,20,.5); border: 1px solid rgba(255,255,255,.13); }
       .xr-btn { margin-left: 6px; color: #dfe7f5; }
       .lang-btn.on { color: #f3cd72; border-color: rgba(232,179,75,.75); background: rgba(46,36,14,.5); }
+      /* 日にちと時刻 */
+      .lang-row { align-items: center; flex-wrap: wrap; }
+      #showClock { margin-left: 12px; font-size: 15px; line-height: 1; letter-spacing: .06em; white-space: nowrap; color: #f4f6fb;
+        font-variant-numeric: tabular-nums; pointer-events: none; }
+      @media (max-width: 640px) { #showClock { flex-basis: 100%; margin: 3px 0 0 1px; font-size: 13px; } }
       /* controls */
       .controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
       .btn-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -304,6 +309,7 @@
           <button class="lang-btn" id="langEn" type="button">ENGLISH</button>
           <button class="lang-btn xr-btn" id="xrVR" type="button" hidden aria-label="VRで観る（Meta Quest など）">VR</button>
           <button class="lang-btn xr-btn" id="xrAR" type="button" hidden aria-label="ARで観る（パススルー・XREAL AURA など）">AR</button>
+          <span id="showClock" aria-live="off"></span>
         </div>
       </div>
       <div class="hud-top-right">
@@ -15123,6 +15129,25 @@
       i18nAll();
       if (typeof fitCapName === 'function') { fitCapName(); requestAnimationFrame(fitCapName); }
     }
+    /* 日にちと時刻：時刻の決まっている演目を目印に、その間は進み具合で割り振る。最後の目印（21:25）からは実時間 */
+    (function setupShowClock() {
+      var el = document.getElementById('showClock'); if (!el) return;
+      var A = [];
+      SHOW_PROGRAMS[SHOW_DAY].forEach(function (it, i) { var m = /^([0-9]+):([0-9]+)$/.exec(it.time || ''); if (m && SHOW_ACTS[i]) A.push([SHOW_ACTS[i].start, +m[1] * 3600 + +m[2] * 60]); });
+      if (!A.length) return;
+      function clockSec(t) {
+        if (t <= A[0][0]) return A[0][1];
+        for (var i = 1; i < A.length; i++) if (t < A[i][0]) return A[i - 1][1] + (t - A[i - 1][0]) / (A[i][0] - A[i - 1][0]) * (A[i][1] - A[i - 1][1]);
+        return A[A.length - 1][1] + (t - A[A.length - 1][0]);
+      }
+      function draw() {
+        var s = clockSec(T), h = Math.floor(s / 3600), m = ('0' + Math.floor(s % 3600 / 60)).slice(-2), h12 = (h + 11) % 12 + 1, d = SHOW_DAY === '0802' ? 2 : 3;
+        var x = LANG === 'en' ? 'Aug ' + d + '  ' + h12 + ':' + m + ' PM' : '8月' + d + '日　PM' + h12 + ':' + m;
+        if (typeof testMode !== 'undefined' && testMode) x = '';
+        if (el.textContent !== x) el.textContent = x;
+      }
+      draw(); setInterval(draw, 250);
+    })();
     document.getElementById('langJa').addEventListener('click', function () { setLang('ja'); });
     document.getElementById('langEn').addEventListener('click', function () { setLang('en'); });
     setTimeout(function () {
