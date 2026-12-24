@@ -96,7 +96,7 @@
       #stereoPanel[hidden] { display: none; }
       #stereoPanel input[type=range] { width: min(260px, 46vw); accent-color: #e8b34b; }
       #ipdVal { min-width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; color: #f3cd72; }
-      /* 出現率モードの表示（ノーマル－軽量－爆裂） */
+      /* 出現率モードの表示（ノーマル－軽量） */
       #densityBtn .mode-seg { opacity: .42; }
       #densityBtn .mode-seg.on { opacity: 1; color: #f3cd72; font-weight: 600; }
       #densityBtn .mode-sep { opacity: .35; margin: 0 .25em; }
@@ -342,7 +342,7 @@
         <div class="btn-row">
           <button class="btn" id="soundBtn" aria-pressed="false">音声 OFF</button>
           <button class="btn active" id="smokeBtn" aria-pressed="true">煙 ON</button>
-          <button class="btn" id="densityBtn" aria-pressed="false" aria-label="花火の出現率モード切替（ノーマル→軽量→爆裂）">ノーマル</button>
+          <button class="btn" id="densityBtn" aria-pressed="false" aria-label="花火の表示モード切替（ノーマル⇄軽量）">ノーマル</button>
           <button class="btn" id="dayBtn" aria-label="8月2日・8月3日・テストモードを順に切り替える">8月3日</button>
           <button class="btn" id="progBtn">プログラム</button>
           <button class="btn" id="stereoBtn" aria-pressed="false" aria-label="サイドバイサイドの立体視表示の切り替え">SBS</button>
@@ -8954,7 +8954,7 @@
     /* ============================================================
        花火の出現率モード（煙ボタンの右隣のトグルボタンで再生中に
        切替可能。ボタンには現在のモード名を表示し、押すたびに
-       ノーマル→軽量→爆裂→ノーマルの順に切り替わる。初期値は
+       ノーマル⇄軽量と切り替わる。初期値は
        ノーマルモード。判定は打ち上げの瞬間＝ fireShell の入口で
        行うため、切替は次に上がる玉から即座に効く）
        normal  ノーマルモード：確率の間引きはしない。加えて、上昇中の
@@ -8965,20 +8965,13 @@
        light   軽量モード：通常の玉を確率で間引き、密度（約55％）に
                落とす（従来のノーマルモードの設定）。加えて、煙をOFFに
                する（煙を発生させず、表示も止める。煙ボタンの設定は
-               保持され、ノーマル・爆裂へ戻すと復帰する）。加えて、上昇中の
+               保持され、ノーマルへ戻すと復帰する）。加えて、上昇中の
                玉が5発に達している間は打ち上げを見送り、同時打ち上げ
                数を5以下に制限する。この上限もメインの玉を含めて
                一切の除外なしに全ての玉へ適用する
-       burst   爆裂モード：同一箇所の打ち上げは、元の玉に別種の玉を
-               加えた複数種類（計2〜5種類）の組み合わせで打ち上げる
-               （ユーザー要望）。追加玉は同じ場所から、タイミングを
-               0.05〜0.5秒ずらして上げる。フェニックスのパターン玉にも
-               適用し、その場合はパターン内同一玉のルールよりこの
-               組み合わせが優先する（テーマの色統一は保つ）
        白菊・正三尺玉・大玉（big）・静音指定（quiet）のメインの玉は
-       間引きと爆裂の追加の対象にしないが、ノーマル／軽量モードの
-       同時打ち上げ上限からは除外しない。爆裂の追加玉（_extra）も
-       再帰的に増やさない
+       間引きの対象にしないが、ノーマル／軽量モードの
+       同時打ち上げ上限からは除外しない
        ============================================================ */
     var densityMode = 'normal';
     var MODE_KEEP_LIGHT = 0.55;    // 軽量モードで打ち上げる割合（従来のノーマルモードの設定）
@@ -9003,43 +8996,19 @@
          参照）。そのため水面シェーダの反射量はモードによらず 1 */
       if (typeof waterMat !== 'undefined' && waterMat) waterMat.uniforms.uReflAmt.value = 1;
       /* 軽量モードではブルーム（発光）を無効にする（ユーザー要望）。
-         ノーマル・爆裂モードでは従来どおり有効 */
+         ノーマルモードでは従来どおり有効 */
       if (typeof bloom !== 'undefined' && bloom) bloom.enabled = (mode !== 'light');
       /* 軽量モードでは煙をOFFにする（ユーザー要望：煙を発生させない）。
          ボタンの設定（smokeOn）は変えず、軽量モードの間だけ既に出て
-         いる煙も消して表示を止める。ノーマル・爆裂へ戻すとボタンの
+         いる煙も消して表示を止める。ノーマルへ戻すとボタンの
          設定どおり（既定ON）に復帰する */
       if (typeof applySmokeVisibility === 'function' && typeof smokePool !== 'undefined' && smokePool) applySmokeVisibility();
       var btn = document.getElementById('densityBtn');
       if (btn) {
-        var burst = mode === 'burst';
-        /* 表示は現在のモード名だけ（ノーマル／軽量／爆裂）。押すたびに切り替わり表示も変わる（ユーザー要望） */
-        btn.textContent = burst ? '爆裂' : (mode === 'light' ? '軽量' : 'ノーマル');
-        btn.setAttribute('aria-pressed', burst ? 'true' : 'false');
-        btn.classList.toggle('active', burst);
+        /* 表示は現在のモード名だけ（ノーマル／軽量）。押すたびに切り替わる */
+        btn.textContent = mode === 'light' ? '軽量' : 'ノーマル';
+        btn.setAttribute('aria-pressed', mode === 'light' ? 'true' : 'false');
       }
-    }
-
-    /* 爆裂モードの組み合わせ用プール：同一箇所から元の玉と組み合わせて
-       打ち上げる別種の玉の候補。元の玉と重ならない種類を2〜5種類の
-       組み合わせになるよう抽選する */
-    var BURST_TYPE_POOL = [
-      burstBotan, burstBee, burstNishiki, burstPhoenixBand, burstPhoenixGold,
-      burstColorChange, burstSenrin, burstVivid, burstWovenArcs,
-      function (x, y, z, b) { burstLayered(x, y, z, b, (Math.random() * 4) | 0); },
-      function (x, y, z, b) { burstStarmine(x, y, z, SM_PALETTES[(Math.random() * SM_PALETTES.length) | 0], b); }
-    ];
-    function pickBurstTypes(n, excludeFn) {   // 元の玉と重ならない別種を n 種類、重複なしで抽選する
-      /* フェニックス第3部「不死鳥の飛翔」（T=245〜325）には蜂タイプを
-         入れない（ユーザー追加指示）：爆裂モードの追加玉の候補からも、
-         この時間帯だけ蜂を外す。他の時間帯は従来どおり */
-      var inPhx3 = (T >= 245 + SH.phx && T < 325 + SH.phx);
-      var cands = BURST_TYPE_POOL.filter(function (f) { return f !== excludeFn && !(inPhx3 && f === burstBee); });
-      for (var i = cands.length - 1; i > 0; i--) {
-        var j = (Math.random() * (i + 1)) | 0;
-        var tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
-      }
-      return cands.slice(0, n);
     }
 
     /* ============================================================
@@ -9196,7 +9165,7 @@
         }
       }
       /* 確率の間引き（約55％）は軽量モードのみ。メインの玉と爆裂の追加玉を対象外とする */
-      if (!sigShell && !opt._extra && !opt.test) {
+      if (!sigShell && !opt.test) {
         if (densityMode === 'light') {
           if (Math.random() > MODE_KEEP_LIGHT) {
             return { fuse: fuse, birth: T, isSanjaku: false, fw: 0, burst: null, skipped: true };
@@ -9284,29 +9253,6 @@
         var vyAt = (sh.vy - 9.8 * sh.fuse) * 0.12;
         burstFn(p.x, p.y, p.z, { x: sh.vx * 0.3, y: vyAt, z: sh.vz * 0.3 });
       };
-      /* 爆裂モード（ユーザー要望）：同一箇所の打ち上げは、元の玉に
-         別種の玉を加えた複数種類（計2〜5種類）の組み合わせにする。
-         追加玉は元の玉と重ならない種類から抽選し、同じ場所から
-         タイミングを0.05〜0.5秒ずらして打ち上げる。追加玉は発射の
-         瞬間にモードを再確認し、途中でモードが切り替わっていたら
-         出さない。Z は川の蛇行に合わせて打ち上げライン上に保つ */
-      if (densityMode === 'burst' && !sigShell && !opt._extra && !opt.test) {
-        var nTypesB = 2 + ((Math.random() * 4) | 0);   // 組み合わせの種類数（元の玉を含む計2〜5種類）
-        var exFns = pickBurstTypes(nTypesB - 1, burstFn);
-        for (var ei = 0; ei < exFns.length; ei++) {
-          (function (exFn, delay, vyJit) {
-            later(delay, function () {
-              if (densityMode !== 'burst') return;
-              var nx = lx0;   // 追加玉も同一箇所から上げる（演出上の位置で呼び直し、入口で実寸へ変換される）
-              if (inAct5()) nx = nearestAct5X(nx);   // ACT 5の時間帯の追加玉は赤印3か所のいずれかへ寄せる（3か所以外から上げない）
-              var nz = lz0 + (riverCenterZ(nx) - riverCenterZ(lx0));
-              fireShell(nx, nz, origVy * vyJit, origFuse, exFn, {
-                drift: drift, shellSize: opt.shellSize, _extra: true
-              });
-            });
-          })(exFns[ei], 0.05 + Math.random() * 0.45, 0.94 + Math.random() * 0.12);
-        }
-      }
       return sh;
     }
 
@@ -9509,7 +9455,7 @@
        一切出さず、既に出ている煙も消して表示自体を止める。
        軽量モードではモード側で煙を強制OFFにする（ユーザー要望）：
        ボタンの設定（smokeOn）は保持したまま、軽量モードの間だけ
-       煙を発生させず表示も止め、ノーマル・爆裂へ戻すとボタンの
+       煙を発生させず表示も止め、ノーマルへ戻すとボタンの
        設定どおりに復帰する */
     var smokeOn = true;
     function smokeEffective() { return smokeOn && densityMode !== 'light'; }   // 実際に煙を出すかどうか（軽量モードでは常時OFF）
@@ -10935,35 +10881,13 @@
         return { fn: sFn, vy: 99, fuse: 3.1, opt: { drift: 1.0, trailBright: 1.5, trailSize: 1.5 }, pool: sPool };
       }
       /* 地点 idx（0〜19）から打ち上げる（Z は左岸河川敷ライン上に取る）。
-         爆裂モードでは同一地点から、パターンの玉にテーマ内の別種の玉を
-         加えた複数種類（計2〜5種類）の組み合わせで打ち上げる
-         （パターン内同一玉のルールより爆裂の組み合わせが優先する。
-         追加玉のタイミングは0.05〜0.5秒ずらす） */
+         パターン内は同一の玉 */
       function phxLaunchSite(idx, spec) {
         var fx = PHX_SITE_X[idx];
         var fz = riverCenterZ(fx) - 330;
         var o = { phxPattern: true };
         for (var k in spec.opt) o[k] = spec.opt[k];
         fireShell(fx, fz, spec.vy + Math.random() * 6 - 3, spec.fuse, spec.fn, o);
-        if (densityMode === 'burst' && spec.pool) {
-          var nTypesP = 2 + ((Math.random() * 4) | 0);   // 組み合わせの種類数（パターンの玉を含む計2〜5種類）
-          var cands = spec.pool.filter(function (f) { return f !== spec.fn; });
-          for (var i = cands.length - 1; i > 0; i--) {
-            var j = (Math.random() * (i + 1)) | 0;
-            var tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
-          }
-          var nEx = Math.min(nTypesP - 1, cands.length);
-          for (var e = 0; e < nEx; e++) {
-            (function (exFn, delay) {
-              later(delay, function () {
-                if (densityMode !== 'burst') return;
-                var o2 = { phxPattern: true };
-                for (var k2 in spec.opt) o2[k2] = spec.opt[k2];
-                fireShell(fx, fz, spec.vy + Math.random() * 6 - 3, spec.fuse, exFn, o2);
-              });
-            })(cands[e], 0.05 + Math.random() * 0.45);
-          }
-        }
       }
       /* パターンを1回分登録する。parity=0 は奇数位置（地点1,3,…,19）、
          parity=1 は偶数位置（地点2,4,…,20）を使う */
@@ -14835,10 +14759,10 @@
       if (b) goView(b.dataset.view);
     });
     /* 出現率モードの切替（煙ボタンの右隣のトグルボタン。再生中でも
-       即座に効く。押すたびにノーマル→軽量→爆裂→ノーマルの順に
+       即座に効く。押すたびにノーマル⇄軽量と
        切り替わり、ボタンの表示は常に現在のモード名を示す） */
     document.getElementById('densityBtn').addEventListener('click', function () {
-      setDensityMode(densityMode === 'normal' ? 'light' : (densityMode === 'light' ? 'burst' : 'normal'));
+      setDensityMode(densityMode === 'normal' ? 'light' : 'normal');
     });
     /* テストモードの開始／終了（全種類を1種ずつ、色違い全てを
        両橋間の等間隔位置から同時に打ち上げる。終了時はテスト
@@ -15759,7 +15683,7 @@
        テストモード・スケジュール画面）を表示の直前に英語へ置き換える。元の日本語は
        各文字の要素に覚えておき、日本語へ戻すときに元へ戻す
        ============================================================ */
-    var I18N = {"exact": {"（仮想）長岡大花火大会": "Nagaoka Grand Fireworks (Virtual)", "ドラッグで回転 ／ Shift+ドラッグで視線パン ／ ホイール・ピンチで拡大縮小 ／ 音声ONで3D立体音響": "Drag to orbit / Shift+drag to pan view / Wheel or pinch to zoom / Sound ON for 3D audio", "瞳孔間距離": "Eye separation", "スケジュール": "Schedule", "全景": "Overview", "長生橋": "Chosei Br.", "大手大橋": "Ote Br.", "自動": "Auto", "音声 OFF": "Sound OFF", "音声 ON": "Sound ON", "煙 ON": "Smoke ON", "煙 OFF": "Smoke OFF", "ノーマル": "Normal", "軽量": "Light", "爆裂": "Burst", "テスト": "Test", "テスト終了": "End test", "テストモード": "TEST MODE", "8月2日": "Aug 2", "8月3日": "Aug 3", "プログラム": "Program", "SBS ON": "SBS ON", "プログラム ― 8月2日（2026年 公式プログラム）": "Program — Aug 2 (2026 official program)", "プログラム ― 8月3日（2026年 公式プログラム）": "Program — Aug 3 (2026 official program)", "打ち上げスケジュール": "Launch schedule", "名称": "Name", "開始時刻": "Start time", "ループ再生": "Loop", "▶ 再生": "▶ Play", "■ 停止": "■ Stop", "打ち上げ時刻": "Launch time", "花火の種類": "Firework type", "色違い": "Variant", "位置": "Position", "発数": "Shells", "連発": "Repeats", "間隔(秒)": "Interval (s)", "開花(目安)": "Burst (est.)", "終了(目安)": "End (est.)", "メモ": "Memo", "操作": "Actions", "＋ 行を追加": "+ Add row", "時刻順に並べ替え": "Sort by time", "全体をずらす": "Shift all", "サンプル": "Sample", "2026/8/2 公式": "2026/8/2 official", "2026/8/3 公式": "2026/8/3 official", "全消去": "Clear all", "JSON書き出し": "Export JSON", "JSON読み込み": "Import JSON", "CSV書き出し": "Export CSV", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0)", "このブラウザでは WebGL が利用できないため、": "WebGL is not available in this browser,", "花火を表示できませんでした。": "so the fireworks could not be shown.", "瞳孔間距離（mm）": "Eye separation (mm)", "打ち上げタイムスケジュールの編集と再生": "Edit and play the launch schedule", "花火の出現率モード切替（ノーマル→軽量→爆裂）": "Firework density mode (Normal → Light → Burst)", "花火の種類を1種ずつ打ち上げるテストモード": "Test mode: launch each firework type one at a time", "8月2日と8月3日のショーを切り替える": "Switch between the Aug 2 and Aug 3 shows", "クリックで 8月3日 のショーへ切り替え": "Click to switch to the Aug 3 show", "クリックで 8月2日 のショーへ切り替え": "Click to switch to the Aug 2 show", "サイドバイサイドの立体視表示の切り替え": "Toggle side-by-side stereo view", "最初から再生": "Restart", "一時停止": "Pause", "再生": "Play", "操作ボタンの表示・非表示（H キー）": "Show / hide controls (H key)", "操作ボタンの表示・非表示（H）": "Show / hide controls (H)", "打ち上げタイムスケジュール": "Launch time schedule", "閉じる": "Close", "番外": "Extra", "フェニックス ― 導入": "Phoenix — Prelude", "フェニックス ― 展開": "Phoenix — Unfolding", "フェニックス ― 不死鳥の飛翔": "Phoenix — Flight of the Phoenix", "フェニックス ― 白銀の波": "Phoenix — Silver Wave", "フェニックス ― 余韻": "Phoenix — Afterglow", "静かな幕開け ― 低く静かに灯る、祈りと決意の光": "A quiet opening — low, gentle lights of prayer and resolve", "希望の広がり ― 幅が左右へ広がりスターマインが連動": "Hope spreading out — the line widens and the starmines join in", "クライマックス① ― 約2kmに翼を広げる金色の一斉開花": "Climax 1 — golden wings spread across about 2 km", "クライマックス② ― 白銀の錦冠が全幅の壁になり、千輪のシャンデリアが垂れる": "Climax 2 — a silver wall of kamuro with hanging chandeliers", "エンディング ― 最後の一発が静かに夜空に溶け込む": "Ending — the final shell melts quietly into the night sky", "天地人花火": "Tenchijin Fireworks", "大きな多層菊と千輪の野、椰子と交差する扇で描く戦国絵巻": "A Sengoku-era scroll of layered chrysanthemums, senrin fields, palms and crossing fans", "平和への祈り ― 8色の菊・柳・小割を基調に、鮮やかな多色が彩る": "A prayer for peace — eight-colour chrysanthemums, willows and small bursts", "ふるさとへの愛着 ― 赤から紫へ色が移り、最後は混色に弾ける": "Love for home — colours shift from red to purple, ending in a mixed burst", "慰霊の花火": "Memorial fireworks", "正三尺玉": "Sanjaku-dama (3-shaku shell)", "匠の花火": "Masters' Fireworks", "正三尺玉・スターマイン": "Sanjaku-dama & Starmine", "ナイアガラ＆正三尺玉３連発": "Niagara & triple Sanjaku-dama", "ナイアガラ＆正三尺玉（5号・7号・10号・30号の四段打ち）": "Niagara & Sanjaku-dama (4-stage: 5, 7, 10 and 30-gō)", "HOPE TO THE FUTURE～未来へ～": "HOPE TO THE FUTURE — Toward the Future", "テスト ― 花火の種類": "Test — Firework types", "花火": "Fireworks", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成 ／ 非公式のファンメイド作品です（長岡まつり協議会とは関係ありません）": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0) / Unofficial fan-made work, not affiliated with the Nagaoka Festival Association", "VRで観る（Meta Quest など）": "View in VR (Meta Quest, etc.)", "ARで観る（パススルー・XREAL AURA など）": "View in AR (passthrough, XREAL AURA, etc.)", "右岸": "Right bank", "左岸": "Left bank", "自動カメラで移動する堤防（右岸／左岸）の切り替え": "Switch the levee the auto camera travels along (right / left bank)", "ドローン花火": "Drone show", "2026.8.2閉幕": "Closing, Aug. 2, 2026", "8月2日・8月3日・テストモードを順に切り替える": "Cycle through Aug 2, Aug 3 and test mode", "クリックで 8月3日 のショーへ": "Click for the Aug 3 show", "クリックで 8月2日 のショーへ": "Click for the Aug 2 show", "クリックで テストモードへ": "Click for test mode"}, "types": {"慰霊の花火": "Memorial fireworks", "ナイアガラ超大型スターマイン": "Niagara Super-large Starmine", "ベスビアス超大型スターマイン": "Vesuvius Super-large Starmine", "超大型スーパーベスビアス": "Super-large Super Vesuvius", "ベスビアス大スターマイン": "Vesuvius Large Starmine", "超大型ワイドスターマイン": "Super-large Wide Starmine", "スペシャルスターマイン": "Special Starmine", "超大型ミラクルスターマイン": "Super-large Miracle Starmine", "スターマイン": "Starmine", "花火": "Fireworks", "復興祈願花火フェニックス": "Phoenix — Fireworks of Prayer for Recovery", "米百俵花火・尺玉100連発": "Kome-hyappyo Fireworks — 100 Shakudama in a Row", "サプライズ花火": "Surprise Fireworks", "10号72発": "72 × No.10 shells", "10号20発・20号3発": "20 × No.10 & 3 × No.20 shells", "10号28発": "28 × No.10 shells", "10号60連発＆ベスビアス大スターマイン": "60 × No.10 in a row & Vesuvius Large Starmine", "7号12発・10号12発": "12 × No.7 & 12 × No.10 shells"}, "titles": {"白菊": "Shiragiku (White Chrysanthemum)", "カノン～この先に続く道(ミライ)に向かって～": "Canon — Toward the Road Ahead (the Future)", "純金箔24K 黄金の輝き": "24K Gold Leaf — Golden Radiance", "ガラスが拓く未来のとびら": "A Door to the Future Opened by Glass", "大河の恵み～水が生む紙の物語": "Gifts of the Great River — A Story of Paper Born from Water", "誰かのために！72年の感謝報恩": "For Someone! 72 Years of Gratitude", "米百俵の心": "The Spirit of Kome-hyappyo", "長岡から世界へ、希望の花束": "From Nagaoka to the World, a Bouquet of Hope", "ともに歩んだ80年、明日へ届ける感謝の響き": "80 Years Together, Echoes of Thanks for Tomorrow", "真夏のイルミネーション": "Midsummer Illumination", "人が想い描く未来、その先へ": "Toward the Future People Imagine, and Beyond", "心ひとつに": "Hearts as One", "未来へ ～平和を願って～": "To the Future — Wishing for Peace", "ふるさとの四季": "Four Seasons of Home", "福田グループスピリット ～100年先も誠実～": "Fukuda Group Spirit — Sincere for 100 More Years", "感謝の絆、未来への輝き": "Bonds of Thanks, Radiance for the Future", "すべての「いのち」にありがとう": "Thank You to Every Life", "AIRMANスパーキング": "AIRMAN Sparking", "故郷はひとつ": "One Hometown", "インプレッション・トリップ": "Impression Trip", "光差す明日へ": "Toward a Bright Tomorrow", "挑戦の精神": "Spirit of Challenge", "夜空に輝くプレミアム": "Premium Shining in the Night Sky", "エコの華": "Flowers of Eco", "光ある美しく豊かな世界へ": "Toward a Bright, Beautiful and Rich World", "夏の思い出": "Summer Memories", "スプラッシュファイヤー炎の舞": "Splash Fire — Dance of Flames", "ホテルニューオータニ長岡 感謝の大輪": "Hotel New Otani Nagaoka — Great Blooms of Thanks", "フェニックス2026": "Phoenix 2026", "長岡とともに技大、感謝の50年": "With Nagaoka, NUT — 50 Years of Thanks", "クリーンエナジー": "Clean Energy", "つながり": "Connections", "鉄にいのち ひとに未来": "Life to Steel, a Future for People", "龍華～未来へ続く日の光～": "Ryuka — Sunlight Leading to the Future", "「感謝」": "\"Gratitude\"", "皆さまへ創業百周年の感謝を込めて": "With Thanks to Everyone on Our 100th Anniversary", "空を見上げてごらん": "Look Up at the Sky", "映画「君と花火と約束と」": "The film \"You, Fireworks and a Promise\"", "上場記念花火 アリガトウナガオカ": "Listing Commemoration — Thank You, Nagaoka", "マンマのフルーツカーニバル": "Mamma's Fruit Carnival", "水とともに": "With Water", "つながれ！～モノづくりの未来へ～": "Connect! — To the Future of Making Things", "千人鮮色、ありがとうの花。": "A Thousand Vivid Colours, Flowers of Thanks", "この空の花": "Flowers of This Sky", "燃ゆる華心": "Burning Flower Heart", "アルプスアルパイン・シャイニングスター": "Alps Alpine Shining Star", "信濃川の夕涼み": "Evening Cool by the Shinano River", "あなたとずっとこの空と": "With You and This Sky, Forever", "金燦、銀燦": "Brilliant Gold, Brilliant Silver", "安心と感動に満ちた世界と未来のために": "For a World and Future Full of Peace of Mind and Wonder", "太陽の輝き": "Radiance of the Sun", "子供たちの未来のために": "For the Children's Future", "ともに創る未来へ": "Toward a Future We Build Together", "酔火連発 尺玉の響": "Intoxicating Rapid Fire — Echoes of Shakudama", "輝け愛花火": "Shine, Fireworks of Love", "天空華宴": "Floral Banquet in the Sky", "駆け抜ける丙午 60-60": "Racing Through the Fire-Horse Year 60-60", "No Attack,No Chance": "No Attack, No Chance", "平和への誓い": "A Vow for Peace", "夜空に感謝の花束": "A Bouquet of Thanks in the Night Sky", "世界への躍動": "Leaping Toward the World", "大河の夕景": "Evening View of the Great River", "99年分のありがとうを込めて": "With 99 Years of Thanks", "ラブラブファイヤー2026": "Love Love Fire 2026", "アイデアと技術の宝石箱": "A Jewel Box of Ideas and Technology", "未来飛翔": "Flight to the Future", "新潟の未来を見つめ続けて": "Always Watching Over Niigata's Future", "パラダイス・イン・ザ・スカイ": "Paradise in the Sky", "支社開設60周年 感謝を空へ 安心を未来へ": "60 Years of Our Branch — Thanks to the Sky, Peace of Mind to the Future", "mirai": "mirai", "白菊」（10号3発": "Shiragiku\" (3 × No.10", "「新潟の未来を見つめ続けて」": "\"Always Watching Over Niigata's Future\"", "感謝": "Gratitude"}, "cat": ["White Chrysanthemum (Shiragiku)", "Sanjaku-dama", "Sparse Long-tail Stars", "Silver Umbrella", "Red-head Shell", "Butterfly Shell", "Nishiki Kamuro", "Willow", "Silver Kamuro", "Single-colour Chrysanthemum", "Single-colour Willow", "Senrin", "Senrin Tiers", "Chandelier Senrin", "Swarm of Small Bursts", "Peony", "Saturn", "Palm", "Rainbow Changing Willow", "Woven Multi-colour Arcs", "Two-band Shell", "Bees", "Colour-changing Shell", "Multi-layer Shell", "Four-core Peony", "Tipped Multi-layer Chrysanthemum", "Large Multi-layer Chrysanthemum", "Starmine", "Shakudama (Finale)", "Multi-colour Sphere", "Phoenix Sphere (White)", "Phoenix Sphere (Gold)", "Phoenix Band", "Quiet Small Sphere", "Fan Mine", "Crossing Fans", "Radial Fan", "Arch", "Vertical Arch", "Fan Arch", "Trailing Arch", "Niagara", "Changing Chrysanthemum A", "Changing Chrysanthemum B", "Changing Chrysanthemum C", "Changing Chrysanthemum D", "Changing Chrysanthemum E", "Changing Chrysanthemum F", "Changing Chrysanthemum G", "9 Chrysanthemums (Grid)", "9 Pointillist Chrysanthemums (Collage)", "Snowflake", "Palm A", "Gampuku Shakudama A", "Gampuku Shakudama B", "Gampuku Shakudama C", "Gampuku Shakudama D", "Gampuku Shakudama E", "Gampuku Shakudama F", "Gampuku Shakudama G", "Gampuku Shakudama H", "Gampuku Shakudama I", "Trailing Fan Arch", "Heart Outline", "Heart Willow", "Heart Diamond", "Star Outline", "Star Willow", "Star Diamond", "Six-core Peony", "Peony Willow", "Gradient Peony", "Rotating Peony", "Cored Eight-way Changing Chrysanthemum", "Senrin Chrysanthemum", "Marigold", "Cosmos", "Snowdrop (Yukiwariso)", "Bush Clover", "Hydrangea", "Red Spider Lily", "Forget-me-not", "Anemone (Nirinso)", "Sanjaku-dama Colourful Small-burst Swarm", "Sanjaku-dama Red Small Bursts", "Trailing Fan Arch (Silver)", "Palm Set of 3 (Silver)", "Ring", "Earth (Triple Ring)", "Smile", "Silver Strobe Chrysanthemum", "Crackle", "Nishiki Kamuro with Coloured Tips", "Fireflies", "Cube", "Pearl Chrysanthemum (Red / Blue)", "Changing Umbrella", "Orange Tufts (Set of 10)", "Red-tail Sanjaku-dama", "Silver Kamuro with Coloured Core"], "words": [["開花高度", "Burst height"], ["開花時の大きさ", "Burst size"], ["大きさ", "Size"], ["寿命", "Life"], ["直径約", "diameter approx. "], ["幅約", "width approx. "], ["高さ約", "height approx. "], ["約", "approx. "], ["秒", " s"], ["経過", "Elapsed"], ["次 ", "Next "], ["終了（■停止でショーへ戻る）", "Finished (■ Stop to return to the show)"], ["スケジュール ", "Schedule "], ["自動", "Auto"], ["中央", "Center"], ["左", "Left"], ["右", "Right"], ["散らす", "Spread"], ["ランダム", "Random"], ["コントローラ：左スティック 移動／右スティック 見回す／LT・RT 下降・上昇／A 自動／B 一時停止／X ボタン表示／Y 音声", "Controller: Left stick move / Right stick look / LT·RT down·up / A auto / B pause / X controls / Y sound"], ["行", " rows"], ["発", " shells"], ["分", " min "], ["〜", " – "], [" ・ ", " · "], ["／", " / "], ["号数", "Shell size"], ["号", "-gō"]]};
+    var I18N = {"exact": {"（仮想）長岡大花火大会": "Nagaoka Grand Fireworks (Virtual)", "ドラッグで回転 ／ Shift+ドラッグで視線パン ／ ホイール・ピンチで拡大縮小 ／ 音声ONで3D立体音響": "Drag to orbit / Shift+drag to pan view / Wheel or pinch to zoom / Sound ON for 3D audio", "瞳孔間距離": "Eye separation", "スケジュール": "Schedule", "全景": "Overview", "長生橋": "Chosei Br.", "大手大橋": "Ote Br.", "自動": "Auto", "音声 OFF": "Sound OFF", "音声 ON": "Sound ON", "煙 ON": "Smoke ON", "煙 OFF": "Smoke OFF", "ノーマル": "Normal", "軽量": "Light", "テスト": "Test", "テスト終了": "End test", "テストモード": "TEST MODE", "8月2日": "Aug 2", "8月3日": "Aug 3", "プログラム": "Program", "SBS ON": "SBS ON", "プログラム ― 8月2日（2026年 公式プログラム）": "Program — Aug 2 (2026 official program)", "プログラム ― 8月3日（2026年 公式プログラム）": "Program — Aug 3 (2026 official program)", "打ち上げスケジュール": "Launch schedule", "名称": "Name", "開始時刻": "Start time", "ループ再生": "Loop", "▶ 再生": "▶ Play", "■ 停止": "■ Stop", "打ち上げ時刻": "Launch time", "花火の種類": "Firework type", "色違い": "Variant", "位置": "Position", "発数": "Shells", "連発": "Repeats", "間隔(秒)": "Interval (s)", "開花(目安)": "Burst (est.)", "終了(目安)": "End (est.)", "メモ": "Memo", "操作": "Actions", "＋ 行を追加": "+ Add row", "時刻順に並べ替え": "Sort by time", "全体をずらす": "Shift all", "サンプル": "Sample", "2026/8/2 公式": "2026/8/2 official", "2026/8/3 公式": "2026/8/3 official", "全消去": "Clear all", "JSON書き出し": "Export JSON", "JSON読み込み": "Import JSON", "CSV書き出し": "Export CSV", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0)", "このブラウザでは WebGL が利用できないため、": "WebGL is not available in this browser,", "花火を表示できませんでした。": "so the fireworks could not be shown.", "瞳孔間距離（mm）": "Eye separation (mm)", "打ち上げタイムスケジュールの編集と再生": "Edit and play the launch schedule", "花火の表示モード切替（ノーマル⇄軽量）": "Firework display mode (Normal / Light)", "花火の種類を1種ずつ打ち上げるテストモード": "Test mode: launch each firework type one at a time", "8月2日と8月3日のショーを切り替える": "Switch between the Aug 2 and Aug 3 shows", "クリックで 8月3日 のショーへ切り替え": "Click to switch to the Aug 3 show", "クリックで 8月2日 のショーへ切り替え": "Click to switch to the Aug 2 show", "サイドバイサイドの立体視表示の切り替え": "Toggle side-by-side stereo view", "最初から再生": "Restart", "一時停止": "Pause", "再生": "Play", "操作ボタンの表示・非表示（H キー）": "Show / hide controls (H key)", "操作ボタンの表示・非表示（H）": "Show / hide controls (H)", "打ち上げタイムスケジュール": "Launch time schedule", "閉じる": "Close", "番外": "Extra", "フェニックス ― 導入": "Phoenix — Prelude", "フェニックス ― 展開": "Phoenix — Unfolding", "フェニックス ― 不死鳥の飛翔": "Phoenix — Flight of the Phoenix", "フェニックス ― 白銀の波": "Phoenix — Silver Wave", "フェニックス ― 余韻": "Phoenix — Afterglow", "静かな幕開け ― 低く静かに灯る、祈りと決意の光": "A quiet opening — low, gentle lights of prayer and resolve", "希望の広がり ― 幅が左右へ広がりスターマインが連動": "Hope spreading out — the line widens and the starmines join in", "クライマックス① ― 約2kmに翼を広げる金色の一斉開花": "Climax 1 — golden wings spread across about 2 km", "クライマックス② ― 白銀の錦冠が全幅の壁になり、千輪のシャンデリアが垂れる": "Climax 2 — a silver wall of kamuro with hanging chandeliers", "エンディング ― 最後の一発が静かに夜空に溶け込む": "Ending — the final shell melts quietly into the night sky", "天地人花火": "Tenchijin Fireworks", "大きな多層菊と千輪の野、椰子と交差する扇で描く戦国絵巻": "A Sengoku-era scroll of layered chrysanthemums, senrin fields, palms and crossing fans", "平和への祈り ― 8色の菊・柳・小割を基調に、鮮やかな多色が彩る": "A prayer for peace — eight-colour chrysanthemums, willows and small bursts", "ふるさとへの愛着 ― 赤から紫へ色が移り、最後は混色に弾ける": "Love for home — colours shift from red to purple, ending in a mixed burst", "慰霊の花火": "Memorial fireworks", "正三尺玉": "Sanjaku-dama (3-shaku shell)", "匠の花火": "Masters' Fireworks", "正三尺玉・スターマイン": "Sanjaku-dama & Starmine", "ナイアガラ＆正三尺玉３連発": "Niagara & triple Sanjaku-dama", "ナイアガラ＆正三尺玉（5号・7号・10号・30号の四段打ち）": "Niagara & Sanjaku-dama (4-stage: 5, 7, 10 and 30-gō)", "HOPE TO THE FUTURE～未来へ～": "HOPE TO THE FUTURE — Toward the Future", "テスト ― 花火の種類": "Test — Firework types", "花火": "Fireworks", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成 ／ 非公式のファンメイド作品です（長岡まつり協議会とは関係ありません）": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0) / Unofficial fan-made work, not affiliated with the Nagaoka Festival Association", "VRで観る（Meta Quest など）": "View in VR (Meta Quest, etc.)", "ARで観る（パススルー・XREAL AURA など）": "View in AR (passthrough, XREAL AURA, etc.)", "右岸": "Right bank", "左岸": "Left bank", "自動カメラで移動する堤防（右岸／左岸）の切り替え": "Switch the levee the auto camera travels along (right / left bank)", "ドローン花火": "Drone show", "2026.8.2閉幕": "Closing, Aug. 2, 2026", "8月2日・8月3日・テストモードを順に切り替える": "Cycle through Aug 2, Aug 3 and test mode", "クリックで 8月3日 のショーへ": "Click for the Aug 3 show", "クリックで 8月2日 のショーへ": "Click for the Aug 2 show", "クリックで テストモードへ": "Click for test mode"}, "types": {"慰霊の花火": "Memorial fireworks", "ナイアガラ超大型スターマイン": "Niagara Super-large Starmine", "ベスビアス超大型スターマイン": "Vesuvius Super-large Starmine", "超大型スーパーベスビアス": "Super-large Super Vesuvius", "ベスビアス大スターマイン": "Vesuvius Large Starmine", "超大型ワイドスターマイン": "Super-large Wide Starmine", "スペシャルスターマイン": "Special Starmine", "超大型ミラクルスターマイン": "Super-large Miracle Starmine", "スターマイン": "Starmine", "花火": "Fireworks", "復興祈願花火フェニックス": "Phoenix — Fireworks of Prayer for Recovery", "米百俵花火・尺玉100連発": "Kome-hyappyo Fireworks — 100 Shakudama in a Row", "サプライズ花火": "Surprise Fireworks", "10号72発": "72 × No.10 shells", "10号20発・20号3発": "20 × No.10 & 3 × No.20 shells", "10号28発": "28 × No.10 shells", "10号60連発＆ベスビアス大スターマイン": "60 × No.10 in a row & Vesuvius Large Starmine", "7号12発・10号12発": "12 × No.7 & 12 × No.10 shells"}, "titles": {"白菊": "Shiragiku (White Chrysanthemum)", "カノン～この先に続く道(ミライ)に向かって～": "Canon — Toward the Road Ahead (the Future)", "純金箔24K 黄金の輝き": "24K Gold Leaf — Golden Radiance", "ガラスが拓く未来のとびら": "A Door to the Future Opened by Glass", "大河の恵み～水が生む紙の物語": "Gifts of the Great River — A Story of Paper Born from Water", "誰かのために！72年の感謝報恩": "For Someone! 72 Years of Gratitude", "米百俵の心": "The Spirit of Kome-hyappyo", "長岡から世界へ、希望の花束": "From Nagaoka to the World, a Bouquet of Hope", "ともに歩んだ80年、明日へ届ける感謝の響き": "80 Years Together, Echoes of Thanks for Tomorrow", "真夏のイルミネーション": "Midsummer Illumination", "人が想い描く未来、その先へ": "Toward the Future People Imagine, and Beyond", "心ひとつに": "Hearts as One", "未来へ ～平和を願って～": "To the Future — Wishing for Peace", "ふるさとの四季": "Four Seasons of Home", "福田グループスピリット ～100年先も誠実～": "Fukuda Group Spirit — Sincere for 100 More Years", "感謝の絆、未来への輝き": "Bonds of Thanks, Radiance for the Future", "すべての「いのち」にありがとう": "Thank You to Every Life", "AIRMANスパーキング": "AIRMAN Sparking", "故郷はひとつ": "One Hometown", "インプレッション・トリップ": "Impression Trip", "光差す明日へ": "Toward a Bright Tomorrow", "挑戦の精神": "Spirit of Challenge", "夜空に輝くプレミアム": "Premium Shining in the Night Sky", "エコの華": "Flowers of Eco", "光ある美しく豊かな世界へ": "Toward a Bright, Beautiful and Rich World", "夏の思い出": "Summer Memories", "スプラッシュファイヤー炎の舞": "Splash Fire — Dance of Flames", "ホテルニューオータニ長岡 感謝の大輪": "Hotel New Otani Nagaoka — Great Blooms of Thanks", "フェニックス2026": "Phoenix 2026", "長岡とともに技大、感謝の50年": "With Nagaoka, NUT — 50 Years of Thanks", "クリーンエナジー": "Clean Energy", "つながり": "Connections", "鉄にいのち ひとに未来": "Life to Steel, a Future for People", "龍華～未来へ続く日の光～": "Ryuka — Sunlight Leading to the Future", "「感謝」": "\"Gratitude\"", "皆さまへ創業百周年の感謝を込めて": "With Thanks to Everyone on Our 100th Anniversary", "空を見上げてごらん": "Look Up at the Sky", "映画「君と花火と約束と」": "The film \"You, Fireworks and a Promise\"", "上場記念花火 アリガトウナガオカ": "Listing Commemoration — Thank You, Nagaoka", "マンマのフルーツカーニバル": "Mamma's Fruit Carnival", "水とともに": "With Water", "つながれ！～モノづくりの未来へ～": "Connect! — To the Future of Making Things", "千人鮮色、ありがとうの花。": "A Thousand Vivid Colours, Flowers of Thanks", "この空の花": "Flowers of This Sky", "燃ゆる華心": "Burning Flower Heart", "アルプスアルパイン・シャイニングスター": "Alps Alpine Shining Star", "信濃川の夕涼み": "Evening Cool by the Shinano River", "あなたとずっとこの空と": "With You and This Sky, Forever", "金燦、銀燦": "Brilliant Gold, Brilliant Silver", "安心と感動に満ちた世界と未来のために": "For a World and Future Full of Peace of Mind and Wonder", "太陽の輝き": "Radiance of the Sun", "子供たちの未来のために": "For the Children's Future", "ともに創る未来へ": "Toward a Future We Build Together", "酔火連発 尺玉の響": "Intoxicating Rapid Fire — Echoes of Shakudama", "輝け愛花火": "Shine, Fireworks of Love", "天空華宴": "Floral Banquet in the Sky", "駆け抜ける丙午 60-60": "Racing Through the Fire-Horse Year 60-60", "No Attack,No Chance": "No Attack, No Chance", "平和への誓い": "A Vow for Peace", "夜空に感謝の花束": "A Bouquet of Thanks in the Night Sky", "世界への躍動": "Leaping Toward the World", "大河の夕景": "Evening View of the Great River", "99年分のありがとうを込めて": "With 99 Years of Thanks", "ラブラブファイヤー2026": "Love Love Fire 2026", "アイデアと技術の宝石箱": "A Jewel Box of Ideas and Technology", "未来飛翔": "Flight to the Future", "新潟の未来を見つめ続けて": "Always Watching Over Niigata's Future", "パラダイス・イン・ザ・スカイ": "Paradise in the Sky", "支社開設60周年 感謝を空へ 安心を未来へ": "60 Years of Our Branch — Thanks to the Sky, Peace of Mind to the Future", "mirai": "mirai", "白菊」（10号3発": "Shiragiku\" (3 × No.10", "「新潟の未来を見つめ続けて」": "\"Always Watching Over Niigata's Future\"", "感謝": "Gratitude"}, "cat": ["White Chrysanthemum (Shiragiku)", "Sanjaku-dama", "Sparse Long-tail Stars", "Silver Umbrella", "Red-head Shell", "Butterfly Shell", "Nishiki Kamuro", "Willow", "Silver Kamuro", "Single-colour Chrysanthemum", "Single-colour Willow", "Senrin", "Senrin Tiers", "Chandelier Senrin", "Swarm of Small Bursts", "Peony", "Saturn", "Palm", "Rainbow Changing Willow", "Woven Multi-colour Arcs", "Two-band Shell", "Bees", "Colour-changing Shell", "Multi-layer Shell", "Four-core Peony", "Tipped Multi-layer Chrysanthemum", "Large Multi-layer Chrysanthemum", "Starmine", "Shakudama (Finale)", "Multi-colour Sphere", "Phoenix Sphere (White)", "Phoenix Sphere (Gold)", "Phoenix Band", "Quiet Small Sphere", "Fan Mine", "Crossing Fans", "Radial Fan", "Arch", "Vertical Arch", "Fan Arch", "Trailing Arch", "Niagara", "Changing Chrysanthemum A", "Changing Chrysanthemum B", "Changing Chrysanthemum C", "Changing Chrysanthemum D", "Changing Chrysanthemum E", "Changing Chrysanthemum F", "Changing Chrysanthemum G", "9 Chrysanthemums (Grid)", "9 Pointillist Chrysanthemums (Collage)", "Snowflake", "Palm A", "Gampuku Shakudama A", "Gampuku Shakudama B", "Gampuku Shakudama C", "Gampuku Shakudama D", "Gampuku Shakudama E", "Gampuku Shakudama F", "Gampuku Shakudama G", "Gampuku Shakudama H", "Gampuku Shakudama I", "Trailing Fan Arch", "Heart Outline", "Heart Willow", "Heart Diamond", "Star Outline", "Star Willow", "Star Diamond", "Six-core Peony", "Peony Willow", "Gradient Peony", "Rotating Peony", "Cored Eight-way Changing Chrysanthemum", "Senrin Chrysanthemum", "Marigold", "Cosmos", "Snowdrop (Yukiwariso)", "Bush Clover", "Hydrangea", "Red Spider Lily", "Forget-me-not", "Anemone (Nirinso)", "Sanjaku-dama Colourful Small-burst Swarm", "Sanjaku-dama Red Small Bursts", "Trailing Fan Arch (Silver)", "Palm Set of 3 (Silver)", "Ring", "Earth (Triple Ring)", "Smile", "Silver Strobe Chrysanthemum", "Crackle", "Nishiki Kamuro with Coloured Tips", "Fireflies", "Cube", "Pearl Chrysanthemum (Red / Blue)", "Changing Umbrella", "Orange Tufts (Set of 10)", "Red-tail Sanjaku-dama", "Silver Kamuro with Coloured Core"], "words": [["開花高度", "Burst height"], ["開花時の大きさ", "Burst size"], ["大きさ", "Size"], ["寿命", "Life"], ["直径約", "diameter approx. "], ["幅約", "width approx. "], ["高さ約", "height approx. "], ["約", "approx. "], ["秒", " s"], ["経過", "Elapsed"], ["次 ", "Next "], ["終了（■停止でショーへ戻る）", "Finished (■ Stop to return to the show)"], ["スケジュール ", "Schedule "], ["自動", "Auto"], ["中央", "Center"], ["左", "Left"], ["右", "Right"], ["散らす", "Spread"], ["ランダム", "Random"], ["コントローラ：左スティック 移動／右スティック 見回す／LT・RT 下降・上昇／A 自動／B 一時停止／X ボタン表示／Y 音声", "Controller: Left stick move / Right stick look / LT·RT down·up / A auto / B pause / X controls / Y sound"], ["行", " rows"], ["発", " shells"], ["分", " min "], ["〜", " – "], [" ・ ", " · "], ["／", " / "], ["号数", "Shell size"], ["号", "-gō"]]};
     var LANG = 'ja';
     try { if (localStorage.getItem('hanabi.lang') === 'en') LANG = 'en'; } catch (e) {}
     var I18N_WORDS = I18N.words.slice().sort(function (a, b) { return b[0].length - a[0].length; });
