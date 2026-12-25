@@ -14159,6 +14159,9 @@
       renderer.getDrawingBufferSize(seaV); camera.getWorldPosition(seaC); var d = Math.sqrt(Math.pow(seaC.x - PARA_W[0], 2) + Math.pow(seaC.y - 220, 2) + Math.pow(seaC.z - PARA_W[1], 2)), s = Math.min(size * 3, Math.max(size, (px || 3) * 2 * d / Math.max(1, seaV.y)));
       P.pts.material.size = s; return size * size / (s * s);
     }
+    /* 打ち上げ位置：構成は 70〜1030 の目盛りで書いてある。そのままだと右寄りの 950 以上が大手大橋の上（または向こう側）になるので、全体を長生橋側へ寄せて両橋の間に収める（ユーザー指示）。
+       左端 70 → 長生橋から約110m、右端 1030 → 大手大橋から約137m。横に広がるアーチ（No.40 と、尾引き扇アーチ 63・86・106・107）は、火の粉の先が橋に掛からないよう、端をさらに内側にする */
+    function paraX(x, no) { return no === 40 ? 145 + (x - 130) * 0.601 : no === 63 || no === 86 || no === 106 || no === 107 ? 70 + (x - 90) * 0.717 : (x - 70) * 0.79; }
     function paraShell(no, v, x, tilt, dvy, giant) {
       var it = TEST_CATALOG[no - 1], o = { test: true, drift: 0.6 }, fn = it.variants[v];
       if (it.opt) for (var k in it.opt) o[k] = it.opt[k];
@@ -14166,7 +14169,7 @@
       if (fn.noboriPal) o.nobori = fn.noboriPal;
       var vy = ((it.variantVy && it.variantVy[v] != null) ? it.variantVy[v] : (it.vy || 95)) + (dvy || 0);
       if (giant) fireShell(BAR_X, BAR_Z, vy, it.fuse || 4.7, fn, o);          // 30号玉は、正三尺玉の実際の打ち上げ場所（右岸・長生橋の上流）から
-      else fireShell(x, mainZ(x), vy, it.fuse || 3.05, fn, o);
+      else { x = paraX(x); fireShell(x, mainZ(x), vy, it.fuse || 3.05, fn, o); }
     }
     function paraBuild(song) {
       var E = [], nv = function (no) { return TEST_CATALOG[no - 1].variants.length; };
@@ -14187,12 +14190,12 @@
       var flower = function (bar, beat, no, x) { add(B(bar, beat), no, 0, x, -5); add(B(bar, beat), no, 1, x, 5, -5); };                                            // 花：2色を同じ場所から左右へ
       var giant = function (bar, no) { add(B(bar), no, 0, 0, 0, 0, true); };
       var gr = function (bar, beat, no, xs, c0, step) {      // 扇・アーチ：複数の位置から同時に（step があれば順に）
-        xs.forEach(function (x, i) { var v = ((c0 || 0) + i) % nv(no), t = B(bar, beat + (step || 0) * i) - 0.12; E.push({ t: t, no: no, v: v, bloom: t, fn: function () { TEST_CATALOG[no - 1].variants[v](x, mainZ(x), i, xs.length); } }); });
+        xs.forEach(function (x, i) { var v = ((c0 || 0) + i) % nv(no), t = B(bar, beat + (step || 0) * i) - 0.12; E.push({ t: t, no: no, v: v, bloom: t, fn: function () { TEST_CATALOG[no - 1].variants[v](paraX(x, no), mainZ(paraX(x, no)), i, xs.length); } }); });
       };
       var au = function (bar, beat, no, xs, step) {          // 金色の扇：全部の位置で金・橙だけを使う
-        var V = { 35: [0, 2, 5], 37: [0, 1], 40: [1, 4], 63: [2, 0] }[no]; xs.forEach(function (x, i) { var v = V[Math.min(i, xs.length - 1 - i) % V.length], t = B(bar, beat + (step || 0) * i) - 0.12; E.push({ t: t, no: no, v: v, bloom: t, fn: function () { TEST_CATALOG[no - 1].variants[v](x, mainZ(x), i, xs.length); } }); });
+        var V = { 35: [0, 2, 5], 37: [0, 1], 40: [1, 4], 63: [2, 0] }[no]; xs.forEach(function (x, i) { var v = V[Math.min(i, xs.length - 1 - i) % V.length], t = B(bar, beat + (step || 0) * i) - 0.12; E.push({ t: t, no: no, v: v, bloom: t, fn: function () { TEST_CATALOG[no - 1].variants[v](paraX(x, no), mainZ(paraX(x, no)), i, xs.length); } }); });
       };
-      var fount = function (bar, beat, dur, xs, col) { xs.forEach(function (x) { E.push({ t: B(bar, beat), fn: function () { phxGerb(x, mainZ(x), dur, col); } }); }); };   // 噴水
+      var fount = function (bar, beat, dur, xs, col) { xs.forEach(function (x) { E.push({ t: B(bar, beat), fn: function () { phxGerb(paraX(x), mainZ(paraX(x)), dur, col); } }); }); };   // 噴水
       var nia = function (b0, b1, seven) { E.push({ t: B(b0) - 0.3, no: 42, v: 0, fn: function () { paraNia7 = seven; testNiagaraFlag = true; testNiagaraOffAt = paraT0 + B(b1); } }); };
       var X2 = [200, 900], X4 = [130, 410, 690, 970], X3 = [150, 550, 950], X5 = [110, 330, 550, 770, 990], X6 = [90, 270, 450, 650, 830, 1010], X10 = [70, 175, 280, 385, 490, 610, 715, 820, 925, 1030];
       if (song === 1) {   /* ==== 2曲目「Above the Silent Valley」。小節の代わりに拍の番号（0〜191、約0.92秒ずつ。曲の揺れに合わせた表 PARA_BT）で書く ==== */
