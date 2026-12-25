@@ -145,8 +145,11 @@
         border-radius: 14px; backdrop-filter: blur(14px); padding: 8px;
         opacity: 0; transform: translateY(8px); pointer-events: none;
         transition: opacity .25s ease, transform .25s ease;
-        max-height: 52vh; overflow-y: auto;
+        max-height: 52vh; display: flex; flex-direction: column; overflow: hidden;
       }
+      #program h2 { flex: none; }
+      #progList { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }   /* タイトルは上に固定し、リストだけをスクロールさせる */
+      .prog-item.star .pn { color: #ff9d3b; }   /* 主な演目 */
       #program.open { opacity: 1; transform: none; pointer-events: auto; }
       #program h2 { margin: 6px 8px 8px; font-size: 11px; font-weight: 600; letter-spacing: .28em; color: rgba(206,218,240,.7); }
       .prog-item {
@@ -14909,8 +14912,7 @@
         var tNo = testIdx + 1, tName = tItem.name || '', tSpec = testSpecText;
         /* 種類リストを開いている間は、現在の種類の行をハイライトする */
         if (typeof progListMode !== 'undefined' && progListMode === 'test') {
-          var tItems = document.querySelectorAll('.prog-item');
-          tItems.forEach(function (el, i) { el.classList.toggle('now', i === testIdx); });
+          progMark(function (el, i) { return i === testIdx; });
         }
         capInner.classList.add('swap');
         setTimeout(function () {
@@ -14944,13 +14946,35 @@
         if (cs2) cs2.style.display = 'none';   // 仕様表示はテストモード専用
         capInner.classList.remove('swap');
       }, 200);
-      var items = document.querySelectorAll('.prog-item');
-      items.forEach(function (el, i) { el.classList.toggle('now', i === idx); });
+      progMark(function (el, i) { return i === idx; });
     }
 
     var progPanel = document.getElementById('program');
     var progList = document.getElementById('progList');
     var progTitle = document.getElementById('progTitle');
+    /* オレンジで出す主な演目（番号は両日共通）：1 ナイアガラ／8 天地人・この空の花／14 ワイドスターマイン／19 故郷はひとつ・HOPE TO THE FUTURE／
+       24・25 ナイアガラと正三尺玉／29 ミラクル／31 フェニックス／35 正三尺玉／40 尺玉100連発／番外 匠の花火・サプライズ花火 */
+    var PROG_STAR = /(?:No\.(?:1|8|14|19|24・25|29|31|35|40)|番外)$/;
+    var progAt = null, progUserAt = -1e9, progTimer = 0;
+    ['wheel', 'touchmove', 'pointerdown'].forEach(function (ev) { progList.addEventListener(ev, function () { progUserAt = performance.now(); }, { passive: true }); });
+    /* 現在の行をリストの最上段へ。手でリストを動かしている間は動かさず、手を離して5秒たってから合わせる。
+       終わりの方の演目も最上段まで上がるよう、リストの下に余白を足す */
+    function progScroll(now) {
+      clearTimeout(progTimer);
+      var wait = now ? 0 : 5000 - (performance.now() - progUserAt);
+      if (wait > 0) { progTimer = setTimeout(progScroll, wait + 50); return; }
+      var cur = progList.querySelector('.prog-item.now'), last = progList.lastElementChild;
+      progAt = cur;
+      progList.style.paddingBottom = '0px';
+      if (last && progList.scrollHeight > progList.clientHeight + 1) progList.style.paddingBottom = Math.max(0, progList.clientHeight - last.offsetHeight) + 'px';
+      progList.scrollTo({ top: cur ? cur.offsetTop : 0, behavior: now ? 'auto' : 'smooth' });
+    }
+    function progMark(isNow) {   // 現在の行に印を付け、行が変わったら最上段へ動かす
+      var cur = null;
+      progList.querySelectorAll('.prog-item').forEach(function (el, i) { var on = isNow(el, i); el.classList.toggle('now', on); if (on) cur = el; });
+      if (cur !== progAt) progScroll();
+    }
+    window.addEventListener('resize', function () { progScroll(true); });
     var progListMode = '';   // 現在パネルに出ているリストの種類（'show'＝演目／'test'＝花火の種類）
     /* プログラムパネルの中身を現在のモードに合わせて組み直す。
        通常時は演目リスト、テストモード中は花火の種類のリスト
@@ -14965,7 +14989,7 @@
         schedData.rows.forEach(function (r, i) {
           if (hasMemo && !/^(No\.|番外)/.test(r.memo || '') && i !== 0) return;
           var b = document.createElement('button');
-          b.className = 'prog-item' + (i === schedLastRow ? ' now' : '');
+          b.className = 'prog-item' + (i === schedLastRow ? ' now' : ''); b.dataset.row = i;
           b.innerHTML = '<span><span class="pnum"></span><span class="pn"></span></span>';
           b.querySelector('.pnum').textContent = r.time;
           b.querySelector('.pn').textContent = r.type + (r.memo ? '　' + r.memo : '');
@@ -15006,7 +15030,7 @@
         if (progTitle) progTitle.textContent = 'プログラム ― ' + showDayLabel() + '（2026年 公式プログラム）';
         ACTS.forEach(function (a, i) {
           var b = document.createElement('button');
-          b.className = 'prog-item';
+          b.className = 'prog-item' + (PROG_STAR.test(a.no) ? ' star' : '');
           b.innerHTML = '<span><span class="pn"></span></span>';
           b.querySelector('.pn').textContent = a.name;
           b.addEventListener('click', function () {
@@ -15065,6 +15089,7 @@
         itemsNow.forEach(function (el, i) { el.classList.toggle('now', i === testIdx); });
       }
       var open = progPanel.classList.toggle('open');
+      if (open) { progUserAt = -1e9; progScroll(true); }   // 開いたときは、いまの演目が最上段
       progPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
       progBtn.classList.toggle('active', open);
     });
@@ -15331,6 +15356,10 @@
         setTimeout(function () { setCapName(nm); capInner.classList.remove('swap'); }, 200);
         var trs = document.querySelectorAll('#schedBody tr');
         trs.forEach(function (tr, i) { tr.classList.toggle('now', i === schedLastRow); });
+        if (progListMode === 'sched') {
+          var pr = -1; progList.querySelectorAll('.prog-item').forEach(function (el) { if (+el.dataset.row <= schedLastRow) pr = +el.dataset.row; });
+          progMark(function (el) { return +el.dataset.row === pr; });
+        }
       }
       var bar = document.getElementById('schedBar');
       if (bar) bar.style.width = (schedEndOff > 0 ? Math.min(100, now / schedEndOff * 100) : 0) + '%';
@@ -15789,6 +15818,7 @@
     })();
     document.getElementById('langJa').addEventListener('click', function () { setLang('ja'); });
     document.getElementById('langEn').addEventListener('click', function () { setLang('en'); });
+    ['langEn', 'langJa'].forEach(function (id) { document.getElementById(id).addEventListener('click', function () { setTimeout(function () { progScroll(true); }, 120); }); });   // 文字の長さが変わるので合わせ直す
     setTimeout(function () {
       if (typeof TEST_CATALOG !== 'undefined') TEST_CATALOG_NAMES_JA = TEST_CATALOG.map(function (c) { return c.name; });
       setLang(LANG);
