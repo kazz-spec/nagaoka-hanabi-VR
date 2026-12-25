@@ -2033,7 +2033,9 @@
          過ぎて落下に転じるが、フェードは頂点を起点に下の aFall で
          始まり、頂点付近で消し切る（tcA は常に tc のまま＝
          弾道計算は一切止めない） */
-      '  float tcA = (aFx.y < -0.5) ? min(tc, -aFx.y - 1.0) : tc;',   // そろって消える型：開ききった時点で尾の形を止める（尾が中心側から縮まない）
+      '  float tcA = (aFx.y < -0.5) ? min(tc, -aFx.y - 1.0) : tc;',
+      '  bool happo = aFx.y < -19.5 && aFx.y > -49.0;',   // No.74 とその亜種：開ききるとふわっと止まる
+      '  if (happo) { float fz = -aFx.y - (aFx.y < -34.5 ? 35.0 : 20.0); tcA = tc < fz ? tc : fz + 0.25 * (1.0 - exp(-4.0 * (tc - fz))); }',   // そろって消える型：開ききった時点で尾の形を止める（尾が中心側から縮まない）
       '  float k = aMisc.x;',
       '  float dragF = (k > 0.001) ? (1.0 - exp(-k * tcA)) / k : tcA;',
       '  vec3 pos = position + aVel * dragF;',
@@ -2059,6 +2061,7 @@
          上書きして満点の明るさに戻し、色は下の色決定の後段で強い青に
          差し替える。消灯相は通常のフェードのままなので、金の尾の先端が
          青く瞬くように見える */
+      '  if (happo) fade = (aFx.y < -34.5 ? pow(1.0 - min(t / 6.0, 1.0), 1.5) : 1.0) * smoothstep(0.0, 0.5, aLife - t);',   // 粒ごとに最後の0.5秒でなめらかに消える（消え終わりは中心側が3.5秒、先端が3.8秒）
       '  if (aFx.y < -899.5) fade = pow(1.0 - age, 1.1) * blink;',
       '  float blueOn = 0.0;',
       '  if (aFx.w > 0.5) {',
@@ -4151,6 +4154,7 @@
            頭（phase 0）はオフセット0で年齢どおりに色が進み、軌跡コピーほど
            オフセットが大きく色が若い段階に留まる。尾の上部＝白〜青、
            頭（下部）＝黄→赤という、落下に沿った虹のグラデーションになる */
+        if (opt.happoCore) sparkPool.fx[p4 + 1] = -(35 + Math.max(0, opt.happoCore - bd));
         sparkPool.fx[p4] = opt.rainbow
           ? (2.0 + (ghosts > 0 ? phase / ghosts : 0) * (opt.rainbowSpan != null ? opt.rainbowSpan : 0.5))
           : chgJ;
@@ -7972,7 +7976,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;   // 発射速度は従来どおり（2倍の指定はユーザー訂正指示で取り消し）
       var gravV = 1.5 * 0.09;                          // burstSphere の grav 換算（1.5）と同値
-      var HEAD_LIFE = 6.0;                             // 柳の頭の寿命（秒）。尾もこの時刻に同時に消える
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;                             // 柳の頭の寿命（秒）。尾もこの時刻に同時に消える
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き（sin15°≒0.2588。ユーザー要望で約12°から変更）
       /* 開花フラッシュ（白） */
       sparkPool.spawn(1, function (j) {
@@ -7987,7 +7991,7 @@
       });
       /* 柳部：30個のオレンジの頭玉＋赤い長い尾。方位は30等分で均等、
          仰角は全方向そろえて少し上向き */
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;   // 尾の軌跡コピーが頭玉の消滅（HEAD_LIFE）より長く残る時間（秒）   // 尾の延長（ユーザー追加指示）：軌跡コピーを12枚×0.15秒（頭の1.8秒後まで）から18枚×0.20秒（頭の3.6秒後まで）へ広げ、尾を約2倍長く見せる   // GDECAY（ユーザー追加指示）：赤い尾が頭玉より先に薄れて消えて見えないよう、軌跡コピーの明るさ減衰は付けない（1.0＝減衰なし）。尾の明るさ・粒径も頭玉とそろえ（下の spawn 参照）、尾は頭玉が消える瞬間（HEAD_LIFE）まで同じ濃さで残り、消滅時刻も寿命から出生遅延を差し引いて頭と同時にそろえてある
       var TAIL_A = RED, TAIL_B = [0.90, 0.16, 0.10];   // 尾の赤（軌跡コピーごとに2色を交互に割り当てる）
       var az0 = Math.random() * Math.PI * 2;           // 方位の開始位置は発ごとに回す
@@ -8025,7 +8029,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする。尾の明るさは頭玉と同値にそろえる（従来は尾だけ 2.1＋後端ほど減衰していたため、頭玉より先に薄れて見えなくなっていた。ユーザー追加指示）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える   // 尾の寿命は頭玉にそろえる（ユーザー追加指示）：出生遅延 bd を差し引くことで、尾も頭玉と同じ時刻（開花から HEAD_LIFE 秒）に同時に消える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える   // 尾の寿命は頭玉にそろえる（ユーザー追加指示）：出生遅延 bd を差し引くことで、尾も頭玉と同じ時刻（開花から HEAD_LIFE 秒）に同時に消える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);   // 尾の粒径も後端まで縮小させず（従来は位相ごとに 0.02 ずつ縮小）、頭玉が消えるまで尾の太さを保つ
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8043,14 +8047,14 @@
           count: 110, radius: 5, drag: 0.5, tReach: 0.9, life: HEAD_LIFE / (2.2 * SPARK_LIFE_SCALE),
           grav: 0.45, colors: [YG_A, YG_B], coreColor: [0.85, 1.0, 0.60],
           bright: 0.95, size: 1.1,   // 芯も発光抑制：明るさを2.2から0.95へ下げてブルームでぼやけないようにする ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,   // 寿命は柳の頭玉と同じ実効6.0秒（HEAD_LIFE）にそろえる（ユーザー追加指示）：life は burstSphere の換算（×2.2×SPARK_LIFE_SCALE）を割り戻した値で、syncLife で層勾配・ばらつきなしに統一し、尾も同じ時刻に消える
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,   // 寿命は柳の頭玉と同じ実効6.0秒（HEAD_LIFE）にそろえる（ユーザー追加指示）：life は burstSphere の換算（×2.2×SPARK_LIFE_SCALE）を割り戻した値で、syncLife で層勾配・ばらつきなしに統一し、尾も同じ時刻に消える
           bias: bias, boomScale: 0.02   // 小割の破裂音は本体の下にごく小さく添える。煙は出さない（smokeTint なし）
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8071,7 +8075,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;   // 発射速度は従来どおり（2倍の指定はユーザー訂正指示で取り消し）
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き（sin15°≒0.2588。ユーザー要望で約12°から変更）
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8083,7 +8087,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;   // 尾の軌跡コピーが頭玉の消滅（HEAD_LIFE）より長く残る時間（秒）   // 尾の延長（ユーザー追加指示）：軌跡コピーを12枚×0.15秒（頭の1.8秒後まで）から18枚×0.20秒（頭の3.6秒後まで）へ広げ、尾を約2倍長く見せる
       var TAIL_A = ORANGE, TAIL_B = [1.0, 0.64, 0.22];
       var az0 = Math.random() * Math.PI * 2;
@@ -8121,7 +8125,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8138,14 +8142,14 @@
           count: 110, radius: 5, drag: 0.5, tReach: 0.9, life: HEAD_LIFE / (2.2 * SPARK_LIFE_SCALE),
           grav: 0.45, colors: [GD_A, GD_B], coreColor: [1.0, 0.85, 0.45],
           bright: 0.95, size: 1.1,   // 芯も発光抑制：明るさを2.2から0.95へ下げてブルームでぼやけないようにする ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8166,7 +8170,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;   // 発射速度は従来どおり（2倍の指定はユーザー訂正指示で取り消し）
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き（sin15°≒0.2588。ユーザー要望で約12°から変更）
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8178,7 +8182,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;   // 尾の軌跡コピーが頭玉の消滅（HEAD_LIFE）より長く残る時間（秒）   // 尾の延長（ユーザー追加指示）：軌跡コピーを12枚×0.15秒（頭の1.8秒後まで）から18枚×0.20秒（頭の3.6秒後まで）へ広げ、尾を約2倍長く見せる
       var TAIL_A = [0.88, 0.28, 0.66], TAIL_B = [0.74, 0.20, 0.56];
       var az0 = Math.random() * Math.PI * 2;
@@ -8216,7 +8220,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制（ユーザー訂正指示）：頭玉・尾の明るさを従来の2.4から1.0へ下げ、ブルーム閾値以下にして輪郭がぼやけないようにする
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）   // 尾の寿命延長（ユーザー追加指示）：頭（phase 0）は HEAD_LIFE で消えるが、尾の軌跡コピーは出生遅延を差し引いたうえで TAIL_PAD 秒だけ長く残り、頭が消えた後も尾が長く残って見える
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8233,14 +8237,14 @@
           count: 110, radius: 5, drag: 0.5, tReach: 0.9, life: HEAD_LIFE / (2.2 * SPARK_LIFE_SCALE),
           grav: 0.45, colors: [GD_A, GD_B], coreColor: [1.0, 0.85, 0.45],
           bright: 0.95, size: 1.1,   // 芯も発光抑制：明るさを2.2から0.95へ下げてブルームでぼやけないようにする ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8262,7 +8266,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;   // 発射速度は従来どおり（2倍の指定はユーザー訂正指示で取り消し）
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き（sin15°≒0.2588）
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8274,7 +8278,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;   // 尾の軌跡コピーが頭玉の消滅（HEAD_LIFE）より長く残る時間（秒）
       var TAIL_A = WHITE, TAIL_B = [1.0, 1.0, 0.98];   // 尾の白（軌跡コピーごとに2色を交互に割り当てる）
       var az0 = Math.random() * Math.PI * 2;
@@ -8312,7 +8316,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げ、ブルームでぼやけないようにする（No.74・76・77 と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8331,14 +8335,14 @@
           grav: 0.45, colors: [SV_A, SV_B], coreColor: [0.95, 0.97, 1.0],
           bright: 0.95, size: 1.1,   // 芯も発光抑制：明るさを0.95に下げてブルームでぼやけないようにする
           ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8360,7 +8364,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8372,7 +8376,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;
       var TAIL_A = WHITE, TAIL_B = PURPLE;   // 尾は白色と紫色の交互（軌跡コピーごとに交互に割り当てる。ユーザー訂正指示）
       var az0 = Math.random() * Math.PI * 2;
@@ -8410,7 +8414,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8429,14 +8433,14 @@
           grav: 0.45, colors: [SV_A, SV_B], coreColor: [0.95, 0.97, 1.0],
           bright: 0.95, size: 1.1,
           ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8457,7 +8461,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8469,7 +8473,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;
       var TAIL_A = RED, TAIL_B = [1.0, 0.32, 0.18];   // 尾は赤色（赤2色を軌跡コピーごとに交互に割り当てる。ユーザー要望）
       var az0 = Math.random() * Math.PI * 2;
@@ -8507,7 +8511,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8526,14 +8530,14 @@
           grav: 0.45, colors: [RD_A, RD_B], coreColor: [1.0, 0.35, 0.25],
           bright: 0.95, size: 1.1,
           ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8554,7 +8558,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8566,7 +8570,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;
       var TAIL_A = CYAN, TAIL_B = BLUE;   // 尾は水色と青の交互（軌跡コピーごとに交互に割り当てる。ユーザー要望）
       var az0 = Math.random() * Math.PI * 2;
@@ -8604,7 +8608,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8623,14 +8627,14 @@
           grav: 0.45, colors: [YL_A, YL_B], coreColor: [1.0, 0.95, 0.58],
           bright: 0.95, size: 1.1,
           ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -8652,7 +8656,7 @@
       var dragF = (1 - Math.exp(-K * TR)) / K;
       var vMax = R / dragF;
       var gravV = 1.5 * 0.09;
-      var HEAD_LIFE = 6.0;
+      var HAPPO_OPEN = 3.0, HEAD_LIFE = HAPPO_OPEN + 0.8;
       var SIN_EL = 0.2588, COS_EL = Math.sqrt(1 - 0.2588 * 0.2588);   // 仰角は水平から15°上向き
       sparkPool.spawn(1, function (j) {
         var p3 = j * 3, p4 = j * 4;
@@ -8664,7 +8668,7 @@
         sparkPool.birth[j] = T; sparkPool.life[j] = 0.16;
         sparkPool.size[j] = R * 0.038; sparkPool.seed[j] = Math.random();
       });
-      var GHOSTS = 108, TSTEP = 0.0333, GDECAY = 1.;
+      var GHOSTS = 90, TSTEP = 0.0333, GDECAY = 1.;
       var TAIL_PAD = 1.2;
       var TAIL_A = WHITE, TAIL_B = SILVER;   // 尾は白と銀の交互（軌跡コピーごとに交互に割り当てる。ユーザー要望）
       var az0 = Math.random() * Math.PI * 2;
@@ -8702,7 +8706,7 @@
         sparkPool.misc[p4] = hd.kj; sparkPool.misc[p4 + 1] = hd.gj;
         sparkPool.misc[p4 + 3] = 1.0 * bb;   // 発光抑制：頭玉・尾の明るさを1.0に下げる（雪割草と同じ）
         sparkPool.birth[j] = T + bd;
-        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - bd); sparkPool.fx[p4 + 1] = -(1 + Math.max(0.05, 3.0 - bd));   // 開花3秒で形を止め、   // 頭玉と尾を同じ時刻に、一緒にゆっくり消す（ユーザー要望）
+        sparkPool.life[j] = Math.max(0.05, HEAD_LIFE - 0.3 * bd / HAPPO_OPEN - bd); sparkPool.fx[p4 + 1] = -(20 + Math.max(0, HAPPO_OPEN - bd));   // 最大に開いてから0.8秒で、中心側から先端へ順に消す（ユーザー要望）
         sparkPool.size[j] = (phase === 0 ? 2.6 : 2.2) * (0.8 + hd.seed * 0.45);
         sparkPool.seed[j] = hd.seed;
         cntH++;
@@ -8721,14 +8725,14 @@
           grav: 0.45, colors: [YL83_A, YL83_B], coreColor: [1.0, 0.95, 0.58],
           bright: 0.95, size: 1.1,
           ghosts: 1, trailStep: 0.06,
-          syncLife: true, syncGhostDeath: true,
+          happoCore: HAPPO_OPEN, syncLife: true, syncGhostDeath: true,
           bias: bias, boomScale: 0.02
         });
       }
       Audio3D.boom(x, y, z, R, 1);
       if (!niagaraActive()) {
         spawnSmoke(x, y, z, 6, {
-          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
+          tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [HEAD_LIFE, HEAD_LIFE],
           spread: R * 0.34, ySpread: R * 0.18
         });
       }
@@ -13879,41 +13883,41 @@
       { name: '回転式牡丹', life: 5, size: '直径約150m', vy: 98, fuse: 3.05,
         variants: [burstSpiralBotan] },
       /* No.74 芯入八方入変化菊：芯入りの柳玉の新規追加（ユーザー要望・添付写真）。6号玉（開花直径100m・開花高度220m：vy 86.7／fuse 3.05 で fireShell の高度換算後の表示が約220mになる）。中心に黄緑色の小割が8個入り（寿命は柳の頭玉と同じ6.0秒、大きさは当初の半分＝半径約5m）、水平方向へ15°上向きの角度を付けて均等に30本の長い尾が開く（芯の落下速度は従来の半分。発射速度2倍の指定は訂正で取り消し）。頭玉はオレンジ、尾は赤で、尾は明るさ・太さを頭玉とそろえて頭玉が消える瞬間まで薄れずに残る。テストでは2つで1セットとして打ち上げる：2発とも同じ位置（中央 X=550）から打ち上げ、それぞれ左右へ5°ずつ角度を付ける（ユーザー追加指示。ハート型3種と同じ heartSet 方式で、variants を同じ玉2つにする）。登玉は黄緑色にし、開花高さの1/3・2/3の位置で黄緑の枝を3本ずつ出す（No.70 六重芯牡丹と同じ risingBranches の仕組み。ユーザー追加指示）。本編では「この空の花」「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: '芯入八方入変化菊', life: 7.5, size: '直径約100m', vy: 86.7, fuse: 3.05, heartSet: true, happoSet: true,
+      { name: '芯入八方入変化菊', life: 3.8, size: '直径約100m', vy: 86.7, fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（明るさを下げてブルームでぼやけないようにする）。登玉の尾は trailLife 1.9 で寿命を既定（平均約0.63秒）の約3倍にし、昇りの軌跡が3倍長く見えるようにする（ユーザー追加指示）
         variants: [burstHappoHenka, burstHappoHenka] },
       /* No.75 千輪菊：多数の小菊が一斉に咲く型の新規追加（ユーザー要望・添付写真）。10号玉（全体の開花直径約150m・開花高度350m：vy 98＋20/(1.3×3.05)／fuse 3.05 で fireShell の高度換算後の表示が約350mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））。26個の色付きの親星が球状に飛び、到達位置で赤・青・緑・水色・橙・金・桃・紫の小さい菊（半径約17m）がほぼ一斉に開花して色とりどりの球になる。既存の千輪（No.12）のような親玉の球や遅れて開く二次開花は無い。色違いは無いので中央から1発だけ上げる。本編では「この空の花」「故郷はひとつ」へ組み込み済み（ユーザー要望） */
       { name: '千輪菊', life: 6, size: '直径約150m', vy: 98 + 20 / (1.3 * 3.05), fuse: 3.05,
         variants: [burstSenrinGiku] },
       /* No.76 マリーゴールド：No.74 芯入八方入変化菊を元にした新種（ユーザー要望）。No.74の変更ではなく新しい番号として追加し、No.74は従来仕様（黄緑の芯・頭オレンジ・尾は赤）のまま残す。6号玉（開花直径100m・開花高度240m：vy 86.7＋20/(1.3×3.05)／fuse 3.05 で表示高度が約240mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））。形は No.74 と同じ（中心の小割8個・水平から15°上向きに均等な30本の長い尾、芯の落下速度は半分（発射速度2倍の指定は訂正で取り消し））で、芯の色は金色、頭玉と尾の色はオレンジ色、尾は頭玉が消えるまで残る（開花後6.0秒に頭玉と同時に消える）。テストでは2発1セットとして打ち上げる：2発とも同じ位置（中央 X=550）から打ち上げ、傾きは左右へ5°ずつ（heartSet 方式で variants を同じ玉2つにする。ユーザー訂正指示で3発から2発へ変更）。登玉は No.74 と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「この空の花」「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: 'マリーゴールド', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: 'マリーゴールド', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（明るさを下げてブルームでぼやけないようにする）。登玉の尾は trailLife 1.9 で寿命を既定（平均約0.63秒）の約3倍にし、昇りの軌跡が3倍長く見えるようにする（ユーザー追加指示）
         variants: [burstMarigold, burstMarigold] },
       /* No.77 コスモス：No.74 芯入八方入変化菊を元にした新種（ユーザー要望）。6号玉（開花直径100m・開花高度240m：vy 86.7＋20/(1.3×3.05)／fuse 3.05 で表示高度が約240mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））。形は No.74 と同じ（中心の小割8個・水平から15°上向きに均等な30本の長い尾、芯の落下速度は半分（発射速度2倍の指定は訂正で取り消し））で、芯の色は金色、頭玉は赤、尾の色は赤紫色。テストのセット数は指定がないため No.74 と同じ2発1セット（同位置から左右5°ずつ、heartSet 方式）とする。登玉は No.74 と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「この空の花」「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: 'コスモス', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: 'コスモス', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（明るさを下げてブルームでぼやけないようにする）。登玉の尾は trailLife 1.9 で寿命を既定（平均約0.63秒）の約3倍にし、昇りの軌跡が3倍長く見えるようにする（ユーザー追加指示）
         variants: [burstCosmos, burstCosmos] },
       /* No.78 雪割草：No.74 芯入八方入変化菊を元にした新種（ユーザー要望）。6号玉（開花直径100m・開花高度240m：vy 86.7＋20/(1.3×3.05)／fuse 3.05 で表示高度が約240mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））。形は No.74 と同じ系統（中心の小割8個・水平から15°上向きに均等な長い尾、芯の落下速度は半分）だが、柳の本数は16本に変更し、芯の色は銀色、頭玉はピンク、尾の色は白色とする。テストのセット数は指定がないため No.74 と同じ2発1セット（同位置から左右5°ずつ、heartSet 方式）とする。登玉は No.74 と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「故郷はひとつ」へ、No.52 雪の結晶とのセットで組み込み済み（ユーザー要望） */
-      { name: '雪割草', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: '雪割草', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（明るさを下げてブルームでぼやけないようにする）。登玉の尾は trailLife 1.9 で寿命を既定（平均約0.63秒）の約3倍にし、昇りの軌跡が3倍長く見えるようにする（No.74・76・77 と同じ）
         variants: [burstYukiwari, burstYukiwari] },
       /* No.79 ヤマハギ：ユーザー要望の新規追加。No.78 雪割草を元にした形で、芯の色は銀色、頭玉はピンク、柳の本数は16本（雪割草と同じ）とし、尾の色だけを白色と紫色の交互に変えた別種（ユーザー訂正指示）。専用の開花関数 burstYamahagi を使い、開花全体の30°以内のランダム傾斜も雪割草と同じく適用される。打ち上げ高さも雪割草と同じく+20m（No.75〜83の追加指示）。テストでは雪割草と同じ2発1セット（同位置から左右5°ずつ、heartSet 方式）とし、happoSet により2発目の開花高さは20m下がる。登玉は雪割草と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: 'ヤマハギ', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: 'ヤマハギ', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（雪割草と同じ）
         variants: [burstYamahagi, burstYamahagi] },
       /* No.80 アジサイ：ユーザー要望の新規追加。No.75 千輪菊を元にした形（開花高度350m：vy 98＋20/(1.3×3.05)／fuse 3.05。打ち上げ高さ+20m・ユーザー追加指示）で、26個の親星が球状に飛び、到達位置で小さい菊（小割）がほぼ一斉に開く構成は千輪菊と同じ。小割の色だけを銀・赤紫・青紫の3色に分け、親星ごとに3色を順に割り当てて球全体へ均等に散らす（親星も同じ色で飛ぶ）。大きさはユーザー追加指示で全体の開花直径を200mに変更した（千輪菊の約150mから拡大：burstAjisai の親星到達半径77m＋小菊半径23mで直径200m）。色違いは無いので中央から1発だけ上げる。本編では「故郷はひとつ」へ組み込み済み（ユーザー要望） */
       { name: 'アジサイ', life: 6, size: '直径約200m', vy: 98 + 20 / (1.3 * 3.05), fuse: 3.05,
         variants: [burstAjisai] },
       /* No.81 ヒガンバナ：ユーザー要望の新規追加。No.78 雪割草を元にした形（6号玉・開花直径100m・開花高度240m：vy 86.7＋20/(1.3×3.05)／fuse 3.05 で表示高度が約240mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））で、芯の色は赤色にして大きさを雪割草の1/2（小割の半径 5→2.5）にし、頭玉は赤、尾の色も赤色、柳の本数は16本（雪割草と同じ）とする。専用の開花関数 burstHiganbana を使い、開花全体の30°以内のランダム傾斜も雪割草と同じく適用される。テストでは雪割草と同じ2発1セット（同位置から左右5°ずつ、heartSet 方式）とし、happoSet により2発目の開花高さは20m下がる。登玉は雪割草と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: 'ヒガンバナ', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: 'ヒガンバナ', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（雪割草と同じ）
         variants: [burstHiganbana, burstHiganbana] },
       /* No.82 ワスレナグサ：ユーザー要望の新規追加。No.78 雪割草を元にした形（6号玉・開花直径100m・開花高度240m：vy 86.7＋20/(1.3×3.05)／fuse 3.05 で表示高度が約240mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））で、芯の色は黄色、頭玉は銀、尾の色は水色と青の交互、柳の本数は16本（雪割草と同じ）とする。芯の大きさは雪割草と同じ。専用の開花関数 burstWasurenagusa を使い、開花全体の30°以内のランダム傾斜も雪割草と同じく適用される。テストでは雪割草と同じ2発1セット（同位置から左右5°ずつ、heartSet 方式）とし、happoSet により2発目の開花高さは20m下がる。登玉は雪割草と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: 'ワスレナグサ', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: 'ワスレナグサ', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（雪割草と同じ）
         variants: [burstWasurenagusa, burstWasurenagusa] },
       /* No.83 ニリンソウ：ユーザー要望の新規追加。No.78 雪割草を元にした形（6号玉・開花直径100m・開花高度240m：vy 86.7＋20/(1.3×3.05)／fuse 3.05 で表示高度が約240mになる（打ち上げ高さ+20m・ユーザー追加指示。No.75〜83共通））で、芯の色は黄色にして大きさを雪割草の1/2（小割の半径 5→2.5）にし、頭玉は銀、尾の色は白と銀の交互、柳の本数は16本（雪割草と同じ）とする。専用の開花関数 burstNirinsou を使い、開花全体の30°以内のランダム傾斜も雪割草と同じく適用される。テストでは雪割草と同じ2発1セット（同位置から左右5°ずつ、heartSet 方式）とし、happoSet により2発目の開花高さは20m下がる。登玉は雪割草と同じく黄緑色で、開花高さの1/3・2/3で黄緑の枝を出す。本編では「故郷はひとつ」へ組み込み済み（ユーザー要望） */
-      { name: 'ニリンソウ', life: 7.5, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
+      { name: 'ニリンソウ', life: 3.8, size: '直径約100m', vy: 86.7 + 20 / (1.3 * 3.05), fuse: 3.05, heartSet: true, happoSet: true,
         opt: { risingBranches: { colors: [[0.62, 1.0, 0.25], [0.45, 0.95, 0.35]], bright: 1.0 }, trailColor: [0.62, 1.0, 0.25], trailBright: 0.85, trailLife: 1.9, shellColor: [0.62, 1.0, 0.25], shellBright: 0.85 },   // 登玉・枝も発光抑制（雪割草と同じ）
         variants: [burstNirinsou, burstNirinsou] },
       /* No.84 正三尺玉カラフル小割群れ：新規追加（ユーザー要望）。正三尺玉（No.2）の本体（直径約650mの黄金の球＋芯の光。青色点滅の終了＝開花後12.4秒で全体が消滅する仕様まで No.2 と同一）に、本体の破裂と同時に色とりどりの小割30個を360度（フィボナッチ球で全方向均等・中心から約200m）へ放出する型。小割の色は小割ごとに全て違う色（色相を黄金角ずつ回した30色）とし、寿命は当初の1.5倍（7.2秒）にした（ユーザー要望）。No.2 と同じく直径約650mの大玉のため中央1か所から上げ、昇り玉演出も No.2 と同一にする。寿命は本体と一致する12.4秒。本編では ACT 2 の2発目として組み込み済み（ユーザー要望） */
