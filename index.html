@@ -18508,7 +18508,7 @@
         tb.classList.toggle('active', !hidden);
       }
       var init = true; try { init = sessionStorage.getItem('hanabi.uiKeep') !== '1'; sessionStorage.removeItem('hanabi.uiKeep'); localStorage.removeItem('hanabi.uiHidden'); } catch (e) {}   // 開いたときは必ず非表示
-      window.__keepUi = function () { try { if (!document.body.classList.contains('ui-hidden')) sessionStorage.setItem('hanabi.uiKeep', '1'); sessionStorage.setItem('hanabi.loopSound', soundBtn.getAttribute('aria-pressed') === 'true' ? '1' : '0'); } catch (e) {} };
+      window.__keepUi = function () { try { if (!document.body.classList.contains('ui-hidden')) sessionStorage.setItem('hanabi.uiKeep', '1'); sessionStorage.setItem('hanabi.loopSound', soundBtn.getAttribute('aria-pressed') === 'true' ? '1' : '0'); if (stereoOn) sessionStorage.setItem('hanabi.sbsKeep', '1'); else sessionStorage.removeItem('hanabi.sbsKeep'); } catch (e) {} };
       apply(init);
       tb.addEventListener('click', function () { apply(!document.body.classList.contains('ui-hidden')); });
       window.addEventListener('keydown', function (e) {
@@ -18587,6 +18587,9 @@
         panel.hidden = !stereoOn;
         onResize();
       });
+      /* 直前の日付の切り替えで SBS が ON だったら、最初の1コマを描く前に ON へ戻す（瞳孔間距離は保存済みの値） */
+      var keepSbs = false; try { keepSbs = sessionStorage.getItem('hanabi.sbsKeep') === '1'; sessionStorage.removeItem('hanabi.sbsKeep'); } catch (e) {}
+      if (keepSbs) Promise.resolve().then(function () { if (!stereoOn) btn.click(); });
     })();
     window.addEventListener('orientationchange', function () {
       onResize();
