@@ -18508,7 +18508,7 @@
         tb.classList.toggle('active', !hidden);
       }
       var init = true; try { init = sessionStorage.getItem('hanabi.uiKeep') !== '1'; sessionStorage.removeItem('hanabi.uiKeep'); localStorage.removeItem('hanabi.uiHidden'); } catch (e) {}   // 開いたときは必ず非表示
-      window.__keepUi = function () { try { if (!document.body.classList.contains('ui-hidden')) sessionStorage.setItem('hanabi.uiKeep', '1'); sessionStorage.setItem('hanabi.loopSound', soundBtn.getAttribute('aria-pressed') === 'true' ? '1' : '0'); if (stereoOn) sessionStorage.setItem('hanabi.sbsKeep', '1'); else sessionStorage.removeItem('hanabi.sbsKeep'); } catch (e) {} };
+      window.__keepUi = function () { try { if (!document.body.classList.contains('ui-hidden')) sessionStorage.setItem('hanabi.uiKeep', '1'); sessionStorage.setItem('hanabi.loopSound', soundBtn.getAttribute('aria-pressed') === 'true' ? '1' : '0'); if (stereoOn) sessionStorage.setItem('hanabi.sbsKeep', '1'); else sessionStorage.removeItem('hanabi.sbsKeep'); var dm = renderer.xr.isPresenting && xrSaved ? xrSaved.mode : densityMode; sessionStorage.setItem('hanabi.lookKeep', (dm === 'light' ? 'L' : 'N') + (smokeBtn.getAttribute('aria-pressed') === 'true' ? '1' : '0')); } catch (e) {} };   // 軽量は、VR 中だけの自動の軽量ではなく、選んだほうの設定
       apply(init);
       tb.addEventListener('click', function () { apply(!document.body.classList.contains('ui-hidden')); });
       window.addEventListener('keydown', function (e) {
@@ -18588,8 +18588,12 @@
         onResize();
       });
       /* 直前の日付の切り替えで SBS が ON だったら、最初の1コマを描く前に ON へ戻す（瞳孔間距離は保存済みの値） */
-      var keepSbs = false; try { keepSbs = sessionStorage.getItem('hanabi.sbsKeep') === '1'; sessionStorage.removeItem('hanabi.sbsKeep'); } catch (e) {}
-      if (keepSbs) Promise.resolve().then(function () { if (!stereoOn) btn.click(); });
+      var keepSbs = false, look = ''; try { look = sessionStorage.getItem('hanabi.lookKeep') || ''; sessionStorage.removeItem('hanabi.lookKeep'); keepSbs = sessionStorage.getItem('hanabi.sbsKeep') === '1'; sessionStorage.removeItem('hanabi.sbsKeep'); } catch (e) {}
+      if (keepSbs || look) Promise.resolve().then(function () {
+        if (look && (look[1] === '1') !== (smokeBtn.getAttribute('aria-pressed') === 'true')) smokeBtn.click();
+        if (look[0] === 'L' && densityMode !== 'light') setDensityMode('light');
+        if (keepSbs && !stereoOn) btn.click();
+      });
     })();
     window.addEventListener('orientationchange', function () {
       onResize();
