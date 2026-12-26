@@ -16920,6 +16920,12 @@
     /* ============================================================
        ゲームコントローラ（Gamepad API・標準配置）での視点移動
        ============================================================ */
+    var POLAR0 = controls ? controls.maxPolarAngle : 0, polarV = new THREE.Vector3();
+    function keepPolar() {   // 見上げている角度のために、カメラ位置が引き上げられないようにする
+      if (!controls) return;
+      polarV.subVectors(camera.position, controls.target); var pl = polarV.length();
+      controls.maxPolarAngle = pl < 0.001 ? POLAR0 : Math.max(POLAR0, Math.min(3.13, Math.acos(Math.max(-1, Math.min(1, polarV.y / pl)))));
+    }
     var gpPrev = [], gpViewIdx = 0, gpHintShown = false;
     var GP_VIEWS = ['wide', 'bridge', 'ote'];
     function gpBtn(gp, i) { var b = gp.buttons[i]; return !!(b && (b.pressed || b.value > 0.5)); }
@@ -18330,6 +18336,7 @@
       var cMin = groundHeightAt(camera.position.x, camera.position.z) + 2.5;
       if (camera.position.y < cMin) { camera.position.y = cMin; changed = true; }
       if (changed) camera.lookAt(t);
+      keepPolar();   // 次の操作（ドラッグ・ホイール）は、この角度から始まる
     }
 
     /* ---------------- メインループ ---------------- */
@@ -18427,6 +18434,7 @@
         }
         gamepadStep(dt);    // ゲームコントローラでの視点移動
         stepShiftPan(dt);   // Shift+視線パン：速度上限つきで目標回転へ少しずつ追いつく
+        keepPolar();
         if (controls) controls.update();
         if (panLockPos && controls) {
           /* Shift+視線パン中（およびパン後の視線のまま）は、update() の
