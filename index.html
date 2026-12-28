@@ -627,7 +627,7 @@
          変わらず、シーンをもう1回描くコストが半減する（Chrome等
          での描画負荷対策）。低性能時はさらに間引く */
       reflFrame++;
-      var step = DYNQ < 0.55 ? 4 : 2;
+      var step = DYNQ < 0.65 || (stereoOn && testMode) ? 4 : 2;
       if (reflFrame % step !== 0) return;
       updateReflectionCamera();
       if (typeof waterMesh !== 'undefined' && waterMesh) waterMesh.visible = false;
@@ -2584,7 +2584,7 @@
         return R;
       };
       if (n < 48) {      // のぼり玉の火の粉など、少しずつ出るものは1つの区画に詰める
-        for (; k < n; k++) { if (this.open < 0 || this.openAt >= 64) { if (this.open >= 0 && E[this.open] < 1e8) { H[this.open] = E[this.open]; E[this.open] = 1e9; } this.open = -1; this.open = take(1)[0]; this.openAt = 0; E[this.open] = -1e9; for (i = 0; i < 64; i++) this.birth[this.open * 64 + i] = -1e7; this.addRange(this.open * 64, 64); } L[k] = this.open * 64 + this.openAt++; }
+        for (; k < n; k++) { if (this.open < 0 || this.openAt >= 64) { if (this.open >= 0 && E[this.open] < 1e8 && k > 0) { H[this.open] = E[this.open]; E[this.open] = 1e9; } this.open = -1; this.open = take(1)[0]; this.openAt = 0; E[this.open] = -1e9; for (i = 0; i < 64; i++) this.birth[this.open * 64 + i] = -1e7; this.addRange(this.open * 64, 64); } L[k] = this.open * 64 + this.openAt++; }
         for (k = 0, i = 1; i <= n; i++) if (i === n || L[i] !== L[i - 1] + 1) { this.addRange(L[k], i - k); k = i; } return L;
       }
       var R = take(Math.ceil(n / 64)), a = R[0], z = R[0]; if (R.length * 64 < n) n = R.length * 64;
@@ -2629,8 +2629,10 @@
           V[f3] *= S; V[f3 + 1] *= S; V[f3 + 2] *= S; this.misc[f1 * 4 + 1] *= S; this.size[f1] *= ps; this.life[f1] *= L;
         }
       }
-      if (n > 200 && this.bEnd && testMode && (densityMode === 'light' || n > 40000)) n = thinTails(this, SL, n);      // とても粒の多い玉（正三尺玉の型）は、通常モードでも尾の火の粉を1つおきに
+      if (n > 200 && this.bEnd && testMode && stereoOn) n = thinSbs(this, SL, n);      // 通常・軽量とも
+      else if (n > 200 && this.bEnd && testMode && (densityMode === 'light' || n > 40000)) n = thinTails(this, SL, n);      // とても粒の多い玉（正三尺玉の型）は、通常モードでも尾の火の粉を1つおきに
       if (this.bEnd) for (var e9 = 0; e9 < n; e9++) { var s9 = SL[e9], b9 = s9 >> 6, t9 = this.birth[s9] + this.life[s9]; if (this.bEnd[b9] > 1e8) { if (t9 > this.bHold[b9]) this.bHold[b9] = t9; } else if (t9 > this.bEnd[b9]) this.bEnd[b9] = t9; }
+      if (!this.bEnd) for (var e8 = 0; e8 < n; e8++) { var t8 = this.birth[SL[e8]] + this.life[SL[e8]]; if (!(t8 <= this.endAll)) this.endAll = t8; }
       if (this.bEnd) for (e9 = 0; e9 < SL.length; e9++) { b9 = SL[e9] >> 6; if (this.bEnd[b9] > 1e8) this.bEnd[b9] = this.bHold[b9]; }      // 書き終えるまで取っておいた区画を、本当の終わりの時刻に
       this.flush();
     };
@@ -2663,6 +2665,17 @@
       if (f && r.dir > 0.4) flashGrains([[q.x, q.y, q.z, Math.max(10, Math.min(40, R * 0.18)), 0.8 * f, 0.2, 0, flashMix(r.c)]]);      // 扇・アーチなど一方へ吹き出すもの：筒口だけの小さな光
       else if (f) flashGrains([flashOne(q.x, q.y, q.z, R, f, r.c)]);
     }
+    /* SBS 用：星の後ろに続く尾の粒（同じ種・同じ速度で遅れて生まれる粒）・その場に残る火の粉・大きな柳の火の粉を1つおきにする。頭玉はそのまま */
+    function thinSbs(S, SL, n) {
+      var V = S.vel, B = S.birth, F = S.fx, M = S.misc, sd = S.seed, A = S.attrs, w = 0, c = 0, h = -1, i, k, z, a, q, big = n > 8000; for (i = 0; i < n; i++) {
+        q = SL[i]; var f1 = F[q * 4 + 1], h3 = h * 3, q3 = q * 3;
+        if (S.arch[q * 2] < -0.0005 || (big && f1 <= -899.5 && f1 > -1300) || (h >= 0 && sd[q] === sd[h] && V[q3] === V[h3] && V[q3 + 1] === V[h3 + 1] && V[q3 + 2] === V[h3 + 2] && B[q] > B[h] + 0.004)) { if (++c % 2 === 0) continue; M[q * 4 + 3] *= 1.4; S.size[q] *= 1.08; }
+        else { h = q; c = 0; }
+        if (w !== i) { for (k in A) { a = A[k].array; z = A[k].itemSize; for (var v = 0; v < z; v++) a[SL[w] * z + v] = a[q * z + v]; } if (h === q) h = SL[w]; }
+        w++;
+      }
+      for (i = w; i < n; i++) S.birth[SL[i]] = -1e7; return w;
+    }
     function thinTails(S, SL, n) {
       var w = 0, c = 0, A = S.attrs, i, k, z, a, q; for (i = 0; i < n; i++) {
         q = SL[i]; if (S.arch[q * 2] < -0.0005) { if (++c % 2) continue; S.misc[q * 4 + 3] *= 1.35; } else c = 0;
@@ -2693,13 +2706,14 @@
     }
     SparkPool.prototype.clear = function () {
       this.birth.fill(-1e7);
-      this.cursor = 0; if (this.bEnd) { this.bEnd.fill(-1e9); this.open = -1; }
+      this.cursor = 0; this.endAll = -1e9; if (this.bEnd) { this.bEnd.fill(-1e9); this.open = -1; }
       for (var key in this.attrs) this.attrs[key].needsUpdate = true;
     };
     SparkPool.prototype.setTime = function (t, pf) {
       /* 描画バッファの実ピクセル寸法を pf から復元する（反射パスでは pf が
          RT 側に縮小されるので、ストリークの画面長も自動で追従する） */
       if (this.bEnd) { var h9 = this.nb - 1; while (h9 >= 0 && this.bEnd[h9] <= t && h9 !== this.open) h9--; this.geo.setDrawRange(0, Math.max(64, (h9 + 1) * 64)); }      // 使っている所までだけ描く
+      else this.geo.setDrawRange(0, t <= this.endAll ? Infinity : 0);
       var vh = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * pf;
       for (var i = 0; i < this.mats.length; i++) {
         this.mats[i].uniforms.uTime.value = t;
@@ -18672,7 +18686,7 @@
       curAct = -2; curCapKey = '__reset__';  // キャプション再評価
     }
     function paraQ() {      // テストモードの粒の量（1＝そのまま）。2割半まではそのまま、混むほど減らして、使用率が7割を超えないようにする
-      var u = sparkPool.used(), r = u < 0.24 ? 1 : Math.max(0.38, 1 - (u - 0.24) * 2); return densityMode === 'light' ? 0.5 * r : r;
+      var u = sparkPool.used() * (stereoOn && densityMode !== 'light' ? 1.5 : 1), r = u < 0.24 ? 1 : Math.max(0.38, 1 - (u - 0.24) * 2); r = Math.max(r, Math.min(1, 0.45 / DYNQ)); return densityMode === 'light' ? 0.5 * r : r;
     }
     function stepShow(dt) {
       Q = testMode ? Q_BASE * paraQ() : Q_BASE;
@@ -20943,8 +20957,8 @@
         if (PHOTO.on) { fpsAcc = 0; fpsN = 0; }      // 写真モード中は解像度を変えない
         if (fpsAcc >= 2.0 && fpsN > 10 && !renderer.xr.isPresenting) {
           var avgFps = fpsN / fpsAcc;
-          if (avgFps < 42 && DYNQ > 0.45) {
-            DYNQ = Math.max(0.45, DYNQ * 0.78);
+          if (avgFps < 42 && DYNQ > (MOBILE ? 0.45 : 0.6)) {
+            DYNQ = Math.max(MOBILE ? 0.45 : 0.6, DYNQ * 0.78);
             curDPR = Math.max(1.0, curDPR * 0.85);
             renderer.setPixelRatio(curDPR); onResize();
           } else if (avgFps > 57 && DYNQ < 1.0) {
