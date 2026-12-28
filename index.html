@@ -16213,7 +16213,18 @@
     var PARA_W = [385, 198];
     var PARA_VIEW = { para: { pos: [563, 121, 769], tgt: [385, 222, 198] },      // 右岸の堤防の上から：手前の水面に円柱状のドローン、その奥に打ち上げ花火、左に正三尺玉
                       paraTall: { pos: [581, 135, 826], tgt: [385, 250, 198] } };   // 縦長の画面では、終演のドローン花火の幅が収まるところまで少し下がる
-    function paraVP() { return (AUTO_BANK === 'left' ? VIEWS.wideL : PARA_VIEW.para).pos; }   // ドローンが正面を向ける位置
+    function paraVP() { return (AUTO_BANK === 'left' ? VIEWS.wideL : PARA_VIEW.para).pos; }   // ドローンが正面を向ける位置（終演のドローン花火）
+    /* 曲間のドローン花火は、いつも「いまのカメラ」に正面を向ける（ユーザー要望）：マス席・土手沿いの移動中・全景・左岸・自由に動かした視点でも、斜めや裏返しにならない。
+       毎コマ1回だけ seaAim で向き（縦軸まわり）を決め、どの絵も seaVP を見る。一時停止中にカメラを動かしても向き直るように、実時間で追う。
+       真上あたり（中心から60m以内）では向きが決まらないので直前の向きのまま。出てくるときは最初から正面、途中で大きく回り込んだときは毎秒4ラジアンまでで追いつく */
+    var seaYw = null, seaIv = null, seaYt = 0, seaPv = new THREE.Vector3(), seaVq = [0, 0, 0];
+    function seaAim() {
+      var iv = paraOn() ? paraIvT0 : null; if (iv !== seaIv) { seaIv = iv; seaYw = null; } if (iv === null) return;
+      camera.getWorldPosition(seaPv); var dx = seaPv.x - PARA_W[0], dz = seaPv.z - PARA_W[1], now = performance.now(), dt = Math.max(0, Math.min(0.1, (now - seaYt) / 1000)), want = Math.atan2(dx, dz), df; seaYt = now;
+      if (seaYw === null) seaYw = want; else if (dx * dx + dz * dz > 3600) { df = Math.atan2(Math.sin(want - seaYw), Math.cos(want - seaYw)); seaYw += Math.max(-4 * dt, Math.min(4 * dt, df)); }
+      seaVq[0] = PARA_W[0] + 500 * Math.sin(seaYw); seaVq[2] = PARA_W[1] + 500 * Math.cos(seaYw);
+    }
+    function seaVP() { if (seaYw === null) seaAim(); return seaVq; }
     function paraView() {
       if (typeof xrSaved !== 'undefined' && xrSaved) return;
       var wasL = AUTO_BANK === 'left'; if (!paraBack) paraBack = { bank: AUTO_BANK, spot: camSpot || camLast, chase: camChase }; camChase = false;
@@ -16363,7 +16374,7 @@
         var t = paraClk();
         if (paraSea !== 12 || t < XM_T[0] || t > XM_T[1] + 3.5) { if (pts) pts.visible = false; return; }
         if (!pts) make();
-        var sx = PARA_W[0], sz = PARA_W[1], vp = paraVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz), rx = Math.cos(yaw), rz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
+        var sx = PARA_W[0], sz = PARA_W[1], vp = seaVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz), rx = Math.cos(yaw), rz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
         path(t, H); var hx = H[0], hy = H[1], hn = H[2], ct = Math.cos(H[3]), st = Math.sin(H[3]), s0 = 2 * (t - XM_T[0]) / (XM_T[1] - XM_T[0]) - 1, cy = Math.cos(0.32 * s0), sy = Math.sin(0.32 * s0);
         var w = (t - 0.085) * Math.PI * 2.5, dim = ease((t - XM_T[0]) / 1.5) * ease((XM_T[1] - t) / 1.5), ja = 9 * Math.sin(w), jb = 9 * Math.sin(w + 2.2), js = 5 * Math.sin(w - 1.2), rs = 0.022 * Math.sin(w - 0.6);
         var up = ease((t - 104.2) / 1.3) * ease((117.6 - t) / 1.3), th = -0.24 + 1.33 * up, wv = 0.5 * up * Math.sin(w), ln = 0.66 + 0.34 * up, i, m, x, y, z, b, c;
@@ -16419,7 +16430,7 @@
     function seaTime(month, a, end, P) { var t = paraClk(); if (paraSea === month && t >= a && t <= end) return t; if (P) P.pts.visible = false; return -99; }   // 出番の間だけ、曲の始まりからの秒を返す
     function seaRnd(n) { var R = new Float32Array(n * 3); for (var i = 0; i < R.length; i++) R[i] = Math.abs(Math.sin(i * 78.233 + 1.7) * 43758.5453) % 1; return R; }
     function seaPut(P, sway) {   // 見ている側を向いた面（q＝右・高さ・手前, m）に点を置く関数を返す
-      var pos = P.pos, col = P.col, sx = PARA_W[0], sz = PARA_W[1], vp = paraVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz) + sway, c = Math.cos(yaw), s = Math.sin(yaw);
+      var pos = P.pos, col = P.col, sx = PARA_W[0], sz = PARA_W[1], vp = seaVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz) + sway, c = Math.cos(yaw), s = Math.sin(yaw);
       return function (m, q, k, b) { b *= 2.4; pos[m] = sx + c * q[0] + s * q[2]; pos[m + 1] = Math.max(2, q[1]); pos[m + 2] = sz - s * q[0] + c * q[2]; col[m] = k[0] * b; col[m + 1] = k[1] * b; col[m + 2] = k[2] * b; };
     }
     function seaShow(P) { P.geo.attributes.position.needsUpdate = P.geo.attributes.color.needsUpdate = true; P.pts.visible = true; }
@@ -16452,7 +16463,7 @@
         var t = paraClk();
         if (paraSea !== month || t < TM.a || t > TM.end) { if (P) P.pts.visible = false; return; }
         if (!P) make();
-        var pos = P.pos, col = P.col, sx = PARA_W[0], sz = PARA_W[1], vp = paraVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz) + 0.3 * Math.sin((t - TM.a1) * 0.75), rx = Math.cos(yaw), rz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
+        var pos = P.pos, col = P.col, sx = PARA_W[0], sz = PARA_W[1], vp = seaVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz) + 0.08 * Math.sin((t - TM.a1) * 0.75), rx = Math.cos(yaw), rz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
         var w = (t - 0.085) * Math.PI * 2.5, F = (t - TM.b) / (TM.b1 - TM.b), G = (t - TM.a) / (TM.a1 - TM.a), O = (t - TM.c) / (TM.end - TM.c), i, m, r, x, y, z, b, f, e, x2, y2, b2, cA, cB;
         for (i = 0; i < N; i++) {
           m = i * 3; r = R[m]; f = ease(F * 1.45 - 0.45 * r); b = b2 = x = y = x2 = y2 = 0; cA = cB = C[0];
@@ -16559,7 +16570,7 @@
         var t = paraClk();
         if (paraSea !== 3 || t < TM.a || t > TM.end) { if (P) P.pts.visible = false; return; }
         if (!P) make();
-        var pos = P.pos, col = P.col, sx = PARA_W[0], sz = PARA_W[1], vp = paraVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz) + 0.14 * Math.sin((t - TM.a1) * 0.6), rx = Math.cos(yaw), rz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
+        var pos = P.pos, col = P.col, sx = PARA_W[0], sz = PARA_W[1], vp = seaVP(), yaw = Math.atan2(vp[0] - sx, vp[2] - sz) + 0.08 * Math.sin((t - TM.a1) * 0.6), rx = Math.cos(yaw), rz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
         var w = (t - 0.085) * Math.PI * 2.5, G = (t - TM.a) / (TM.a1 - TM.a), i, j, m, u, p, k, ed, un, v, r, b, e, f, c, g, s, x, y, cc, last = clampT(TM.end - t);
         function put(m, b, c) { b *= 2.3 * last; pos[m] = sx + rx * q[0] + nx * q[2]; pos[m + 1] = Math.max(2, q[1] + CY); pos[m + 2] = sz + rz * q[0] + nz * q[2]; col[m] = c[0] * b; col[m + 1] = c[1] * b; col[m + 2] = c[2] * b; }
         for (i = 0; i < N; i++) {   // 添付の絵の桜
@@ -16606,7 +16617,7 @@
       function update() {
         var t = seaTime(4, TM.a, TM.end, P); if (t < 0) return;
         if (!P) { A = seaDec(D.a); F = seaDec(D.f); D.a = D.f = null; P = seaPoints(N + 2 * M, 2.9); R = seaRnd(N + 2 * M); }
-        var put = seaPut(P, 0.16 * Math.sin((t - TM.a1) * 0.6)), w = (t - 0.085) * Math.PI * 2.5, G = (t - TM.a) / (TM.a1 - TM.a), O = (t - TM.c) / (TM.end - TM.c), g = [0, 1, 2, 3].map(function (i) { return grow(i, t); }), i, j, m, u, p, k, ed, b, s, l, h, a, d;
+        var put = seaPut(P, 0.08 * Math.sin((t - TM.a1) * 0.6)), w = (t - 0.085) * Math.PI * 2.5, G = (t - TM.a) / (TM.a1 - TM.a), O = (t - TM.c) / (TM.end - TM.c), g = [0, 1, 2, 3].map(function (i) { return grow(i, t); }), i, j, m, u, p, k, ed, b, s, l, h, a, d;
         for (i = 0; i < N; i++) {
           m = i * 3; u = A[i]; p = u >>> 20 & 127; k = u >>> 27 & 15; ed = u >>> 31; b = k === 2 ? 1.1 : ed ? 1.15 : k === 1 ? 0.75 : 0.5; l = ((u & 1023) - 500) * K; s = u >>> 10 & 1023;
           if (p === 12) { l *= 1.3; h = (610 - s) * K; q[0] = l + (h > 0 ? 2.6 * h / 12 * Math.sin(w * 0.25 + l * 0.05) : 0); q[1] = GY + h; q[2] = (R[m + 1] - 0.5) * 30; }
@@ -17014,7 +17025,7 @@
         var fit = Math.pow(seaFit(P, 3.0), 0.72), put0 = seaPut(P, 0), put = function (m, q, c, b) { put0(m, q, c, b * fit); }, h = t - 0.085, w = h * Math.PI * 2.5, G = (t - TM.a) / (TM.a1 - TM.a), O = (t - TM.c) / (TM.end - TM.c), F = (t - TM.b) / (TM.b1 - TM.b), i, m, u, v, r, e, d, x, y, z, b, ca, cb, c = [0, 0, 0], s, g, k;
         var yaw = 0.36 * Math.sin(0.95 * h + 1), rol = 0.075 * Math.sin(w * 0.25), cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(rol), sr = Math.sin(rol), oy = 184 - 6 * seaEase(F) + 6 * Math.sin(w * 0.125) + 2.5 * Math.sin(w * 0.5), shine = ((h * 0.42) % 1.6 - 0.3) * 520, cut = t > TM.cut - 0.12 && t < TM.b + 0.4 ? (t - TM.cut + 0.12) / 0.34 : -1;
         /* カメラの位置を、笹団子の座標（画素）に直す（seaFit で seaC にカメラの位置が入っている） */
-        var vp = paraVP(), y0 = Math.atan2(vp[0] - PARA_W[0], vp[2] - PARA_W[1]), kx = seaC.x - PARA_W[0], kz = seaC.z - PARA_W[1], k0 = Math.cos(y0) * kx - Math.sin(y0) * kz, k2 = Math.sin(y0) * kx + Math.cos(y0) * kz, kd = k0 * cy - k2 * sy, ky = seaC.y - oy, ex = (kd * cr + ky * sr) / K, ey = (ky * cr - kd * sr) / K, ez = (k0 * sy + k2 * cy) / K, G5 = D.g, bx, by, bz, vx, vy, vz, nv, bb;
+        var vp = seaVP(), y0 = Math.atan2(vp[0] - PARA_W[0], vp[2] - PARA_W[1]), kx = seaC.x - PARA_W[0], kz = seaC.z - PARA_W[1], k0 = Math.cos(y0) * kx - Math.sin(y0) * kz, k2 = Math.sin(y0) * kx + Math.cos(y0) * kz, kd = k0 * cy - k2 * sy, ky = seaC.y - oy, ex = (kd * cr + ky * sr) / K, ey = (ky * cr - kd * sr) / K, ez = (k0 * sy + k2 * cy) / K, G5 = D.g, bx, by, bz, vx, vy, vz, nv, bb;
         for (i = 0; i < N; i++) {
           m = i * 3; r = R[m]; u = A[i]; e = seaEase(F * 1.45 - 0.45 * r); ca = C[u >>> 26 & 3]; cb = C[V.c[i]]; bb = V.b[i]; v = 0; bx = V.p[m]; by = V.p[m + 1]; bz = V.p[m + 2];
           if (e > 0) {   // 切った笹団子：見えるかどうか
@@ -17419,7 +17430,7 @@
           m = (ST + EM + i) * 3; e = t - TM.sp; if (e < 0 || e > 1.6) { off(m); continue; } u = i / SP * 6.2832; v = (30 + 105 * R2[m]) * (1 - Math.exp(-3 * e)); q[0] = cos(u) * v * 1.25; q[1] = 205 + sin(u) * v - 12 * e * e; q[2] = 20 + 40 * (R2[m + 1] - 0.5); k3[0] = 1; k3[1] = 0.7; k3[2] = 0.2; put2(m, q, k3, 1.1 * f2 * Math.pow(1 - e / 1.6, 1.4) * (0.4 + 0.6 * Math.abs(sin(t * 9 + i * 2.4))));
         }
         for (i = 0; i < PF; i++) {   // 割れた面から、ほわっと上がる湯気のかたまり
-          m = (ST + EM + SP + i) * 3; var pn = Math.floor(i / 110); e = t - TM.sp - 0.25; u = (e / 2.4 + (pn >> 1) / 3 + (pn % 2) * 0.17) % 1; if (e < u * 2.4 || O > 0.6) { off(m); continue; } var h2 = HV[pn % 2], ra = (9 + 22 * u) * Math.sqrt(R2[m]), an = 6.2832 * R2[m + 1] + 0.7 * t * (pn % 2 ? 1 : -1);
+          m = (ST + EM + SP + i) * 3; var pn = Math.floor(i / 110); e = t - TM.sp - 0.25; u = (e / 2.4 + (pn >> 1) / 3 + (pn % 2) * 0.17) % 1; if (e < 0 || e < u * 2.4 || O > 0.6) { off(m); continue; } var h2 = HV[pn % 2], ra = (9 + 22 * u) * Math.sqrt(R2[m]), an = 6.2832 * R2[m + 1] + 0.7 * t * (pn % 2 ? 1 : -1);
           q[0] = h2[0] - (pn % 2 ? 1 : -1) * 14 * u + 7 * sin(t * 1.6 + pn) + ra * cos(an) * 1.15; q[1] = h2[1] + 30 + 125 * u + ra * sin(an) * 0.85; q[2] = 18 + 20 * (R2[m + 2] - 0.5); k3[0] = 0.8; k3[1] = 0.84; k3[2] = 0.92; put2(m, q, k3, 0.34 * f2 * Math.min(1, u * 5) * Math.pow(1 - u, 0.8) * (1.15 - 0.7 * R2[m]) * (O > 0 ? 1 - seaEase(O * 1.8) : 1));
         }
         seaShow(P2);
@@ -18211,7 +18222,7 @@
         n = seaPix(P, S, F, W, H, 0, 0, 1, qz, 0, put, function (m, q) { return 0.7 * f1 * clamp((342 - q[1]) / 4) * clamp((240 - Math.abs(q[0])) / 5) * seaFall(q, O, R, m); });
         /* ---- 白いアイスリンク：水面の上に平らに置く。まん中から広がり、滑った跡が白く光る ---- */
         /* 氷の点は、見る角度が浅いほど重なって明るくなるので、カメラの高さで明るさをそろえる。少女や表彰台の後ろに隠れる点は出さない（カメラから氷の点へ向かう線が、絵の面のどこを通るかを調べる） */
-        var vp = paraVP(), yw = Math.atan2(vp[0] - PARA_W[0], vp[2] - PARA_W[1]), wx = seaC.x - PARA_W[0], wz = seaC.z - PARA_W[1], cz = wx * sin(yw) + wz * cos(yw), cx = wx * cos(yw) - wz * sin(yw), cy = seaC.y, fd = F.d, ib = 0.98 * f1 * Math.pow(clamp(Math.max(0.05, Math.abs(cy) / Math.sqrt(cx * cx + cy * cy + cz * cz))), 0.85);
+        var vp = seaVP(), yw = Math.atan2(vp[0] - PARA_W[0], vp[2] - PARA_W[1]), wx = seaC.x - PARA_W[0], wz = seaC.z - PARA_W[1], cz = wx * sin(yw) + wz * cos(yw), cx = wx * cos(yw) - wz * sin(yw), cy = seaC.y, fd = F.d, ib = 0.98 * f1 * Math.pow(clamp(Math.max(0.05, Math.abs(cy) / Math.sqrt(cx * cx + cy * cy + cz * cz))), 0.85);
         var ra = (t - TM.a) / 1.4 * 330, fy = on ? 1 - gy / 90 : t > TM.top ? 0.7 : 0;
         for (i = 0; i < ICE.length && n < P.pos.length / 3; i++) {
           v = ICE[i]; e = clamp((ra - v[4]) / 40); if (e <= 0) continue; if (v[1] < qz === cz > qz) { k = (cz - qz) / (cz - v[1]); x = Math.floor((cx + (v[0] - cx) * k) / S + W / 2); y = Math.floor(H - (cy + (2 - cy) * k) / S); if (x >= 0 && y >= 0 && x < W && y < H && fd[(y * W + x) * 4 + 3] > 90) continue; } q[0] = v[0]; q[1] = 2; q[2] = v[1]; u = 0.95 + 0.07 * sin(1.3 * t + v[0] * 0.03 + v[1] * 0.05); k = Math.exp(-Math.pow((v[0] + 118 + 0.12 * v[1]) / 34, 2)) * (0.75 + 0.25 * sin(v[1] * 0.19 + 1.1 * t)); K[0] = 0.8 + 0.2 * k; K[1] = 0.91; K[2] = 1 - 0.42 * k; u += 0.25 * k; if (v[2] < 4.5) { u = 1.4; K[0] = 0.45; K[1] = 0.75; }      // ふちは水色
@@ -18384,7 +18395,7 @@
         F.d = F.getImageData(0, 0, W, H).data; var fo = 1 - 0.65 * clamp(O * 1.4);   // fo＝消えるとき、降り重なって白く飛ばないように暗くする。点の並びは少し散らす（きれいに並べると、画素との干渉で格子の線が見える）
         n = seaPix(P, S, F, W, H, 0, 0, 1, 0, 0, put, function (m, q) { q[0] += 0.7 * (R[m] - 0.5); q[1] += 0.7 * (R[m + 1] - 0.5); return 0.44 * fo * f1 * clamp((342 - q[1]) / 5) * clamp((240 - abs(q[0])) / 6) * seaFall(q, O, R, m); });
         /* ---- 水面の雪原：結晶が落ちたところから白くなっていく。雪だるまの後ろに隠れる点は出さない（カメラから点へ向かう線が、絵の面のどこを通るかを調べる） ---- */
-        var vp = paraVP(), yw = Math.atan2(vp[0] - PARA_W[0], vp[2] - PARA_W[1]), wx = seaC.x - PARA_W[0], wz = seaC.z - PARA_W[1], cz = wx * sin(yw) + wz * cos(yw), cx = wx * cos(yw) - wz * sin(yw), cy = seaC.y, fd = F.d, ib = 0.3 * f1 * Math.pow(clamp(Math.max(0.05, abs(cy) / Math.sqrt(cx * cx + cy * cy + cz * cz))), 0.85), cap = P.pos.length / 3;
+        var vp = seaVP(), yw = Math.atan2(vp[0] - PARA_W[0], vp[2] - PARA_W[1]), wx = seaC.x - PARA_W[0], wz = seaC.z - PARA_W[1], cz = wx * sin(yw) + wz * cos(yw), cx = wx * cos(yw) - wz * sin(yw), cy = seaC.y, fd = F.d, ib = 0.3 * f1 * Math.pow(clamp(Math.max(0.05, abs(cy) / Math.sqrt(cx * cx + cy * cy + cz * cz))), 0.85), cap = P.pos.length / 3;
         function hid(X, Y, Z) { if (Z < 0 !== cz > 0 || abs(cz - Z) < 1) return false; var k = cz / (cz - Z), a = Math.floor((cx + (X - cx) * k) / S + W / 2), b = Math.floor(H - (cy + (Y - cy) * k) / S); return a >= 0 && b >= 0 && a < W && b < H && fd[(b * W + a) * 4 + 3] > 90; }
         var out = O > 0 ? O : 0, so = (t - TM.sn + 0.5) / (TM.s1 - TM.sn + 0.3);
         for (i = 0; i < SN.length && n < cap; i++) { v = SN[i]; e = clamp((so * 1.25 - 0.25 - 0.75 * v[3] - 0.12 * (1 - v[2])) * 9); if (e <= 0) continue; if (hid(v[0], v[4], v[1])) continue; q[0] = v[0]; q[1] = 2 + v[4] * L; q[2] = v[1]; u = 0.86 + 0.12 * (v[4] - 3.6) + 0.9 * Math.pow(Math.max(0, sin(2.3 * t + v[3] * 60)), 14); K[0] = 0.72 + 0.05 * (v[4] - 3); K[1] = 0.88; K[2] = 1; if (e < 1) u += 1.1 * (1 - e); u *= ib * e * clamp(v[2] * 6) * (out ? 1 - ease((out - 0.2 - 0.45 * v[3]) / 0.35) : 1); if (u > 0.004) put(n++ * 3, q, K, u); }
@@ -20997,7 +21008,7 @@
           if (playing && ai >= 0 && (FANFARE[SHOW_DAY] || []).indexOf(ai) >= 0 && ai !== window.__fanAct && window.__fanAct !== undefined && ai === window.__fanAct + 1 && Math.abs(T - (window.__fanT || T)) < 1.5) PhxMusic.fanfare();
           window.__fanAct = ai; window.__fanT = T;
         })();
-        DroneShow.update(); paraLook(); ParaDrone.update(); ParaLyric.update(); for (var se in SEA_EV) SEA_EV[se].update(); seaSmall(); ParaFin.update();
+        DroneShow.update(); paraLook(); ParaDrone.update(); ParaLyric.update(); seaAim(); for (var se in SEA_EV) SEA_EV[se].update(); seaSmall(); ParaFin.update();
         PhxMusic.tick();   // フェニックスのBGM（部の切り替え・途中再生・停止）
         Audio3D.update();   // 音響の維持（AudioContextの復帰確認と環境音の床のゲイン維持）
         if (renderer.xr.isPresenting) renderer.render(scene, camera);   // XR：ヘッドセットの左右の目へ（後処理なし）
