@@ -1522,7 +1522,7 @@
         var hf = (s < 0) ? riverHL : riverHR;
         var geo = riverRibbon(LX(-7000), LX(9000), 40, function (x) { return s * hf(x); }, function (x) { return s * (hf(x) + 58); }, -0.3, 12, true);
         var ix = geo.index.array, gx = geo.attributes.position, kp = [];
-        for (var qi = 0; qi < ix.length; qi += 3) { var mx = (gx.getX(ix[qi]) + gx.getX(ix[qi + 1]) + gx.getX(ix[qi + 2])) / 3; if (mx < -700 || mx > 1600) kp.push(ix[qi], ix[qi + 1], ix[qi + 2]); }
+        for (var qi = 0; qi < ix.length; qi += 3) { var mx = (gx.getX(ix[qi]) + gx.getX(ix[qi + 1]) + gx.getX(ix[qi + 2])) / 3; void mx; }
         geo.setIndex(kp);      // 夜は黒い地面と見分けがつかないので、外しても景色は変わらない
         var m = new THREE.Mesh(geo, mat); m.material.side = THREE.DoubleSide;
         scene.add(m);
@@ -1605,7 +1605,7 @@
         '    vec2 cell = floor(g), f = fract(g);',
         '    float win = step(0.16, f.x) * step(f.x, 0.80) * step(0.24, f.y) * step(f.y, 0.78);',
         '    float rnd = h21(cell + sd9() * 37.0);',
-        '    float lit = step(rnd, vInfo.z) * step(1.0, g.y) * step(vUV.y, vInfo.y - 1.6);',   // 1階・屋上の縁には窓を置かない
+        '    float lit = step(rnd, vInfo.z) * step(0.0, g.y) * step(vUV.y, vInfo.y - 1.6);',   // 屋上の縁には窓を置かない
         '    float tone = h21(cell.yx + sd9() * 11.0);',
         '    vec3 wc = winCol(tone);',   // 青白い
         '    vec3 pat = wc * win * lit * (0.40 + 0.45 * h21(cell + 5.3));',
@@ -1633,7 +1633,7 @@
         var per = 0;
         for (var i = 0; i < pts.length; i++) {   // 外壁：外形の各辺に1枚ずつ（u＝外周に沿った距離、v＝地面からの高さ）
           var p = pts[i], q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-          addQuad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], per, per + len, -13.8, L.h, [seed, L.h, L.r]);
+          addQuad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], per, per + len, 0, y1 - y0, [seed, y1 - y0, L.r]);
           per += len;
         }
         var sh = new THREE.Shape(pts.map(function (p) { return new THREE.Vector2(p[0], -p[1]); }));   // 屋根（黒）
@@ -1645,7 +1645,7 @@
       });
       /* 長岡駅と長岡赤十字病院：建物ごとの向きにそろえた座標（u＝長手、v＝奥行き、h＝地面からの高さ、m）で組み立てる */
       (function buildEkiNisseki() {
-        var G = 11.8, ox, oz, c, s, seed = 0;
+        var G = -2, ox, oz, c, s, seed = 0;      // 見えている地面（y＝−2）の上に立てる
         function frame(x, z, deg) { ox = x; oz = z; c = Math.cos(deg * Math.PI / 180); s = Math.sin(deg * Math.PI / 180); }
         function W(u, v, h) { return [ox + u * c - v * s, G + h, oz + u * s + v * c]; }
         function quad(p, q, h0, h1, k, ua, ub, va, vb, shade, rate) { KD = k; addQuad(W(p[0], p[1], h0), W(q[0], q[1], h0), W(q[0], q[1], h1), W(p[0], p[1], h1), ua, ub, va, vb, [seed, shade, rate || 0]); KD = 0; }
@@ -1669,7 +1669,7 @@
           P.forEach(function (p) { var w = W(p[0], p[1], h); pos.push(w[0], w[1], w[2]); uv.push(0, 0); info.push(0, shade, 0); kind.push(7); });
           t.forEach(function (f) { idx.push(n + f[0], n + f[1], n + f[2]); });
         }
-        function prism(P, h0, h1, shade, side) { P.forEach(function (p, i) { wall(p, P[(i + 1) % P.length], h0, h1, (side || [])[i] || shade); }); roof(P, h1, shade * 0.6); }
+        function prism(P, h0, h1, shade, side, fl) { P.forEach(function (p, i) { var q = P[(i + 1) % P.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); wall(p, q, h0, h1, (side || [])[i] || shade, fl && L > 5 ? [{ a: 0.5, b: L - 0.5, y0: h0 + 0.3, y1: h1 - 0.5, k: 3, n: Math.max(1, Math.round((L - 1) / 5.2)), m: fl, r: 0.55, seed: 0.11 + i * 0.037 }] : null); }); roof(P, h1, shade * 0.6); }
         /* 箱 [u0,u1]×[v0,v1]。front＝v1 の面、back＝v0 の面の窓（位置は u で書く） */
         function box(u0, u1, v0, v1, h0, h1, sh, front, back) {
           var f = function (l, m) { return (l || []).map(function (w, i) { return { a: m ? u1 - w.u1 : w.u0 - u0, b: m ? u1 - w.u0 : w.u1 - u0, y0: w.y0, y1: w.y1, k: w.k, n: w.n, m: w.m, r: w.r, seed: w.s || 0.1 }; }); };
@@ -1679,21 +1679,24 @@
         /* ---- 長岡駅（新幹線の駅ビル。長さ445m・奥行き46m・高さ27.2m）。u＝南端から北へ、v＝西（大手口）から東へ ---- */
         frame(-432.6, 1679.3, 36.92);
         var B = 4.2, dk = 0.014;
-        box(0, 445, 0, 45.8, -13.8, 27.2, dk, [   // 東口側
+        function low(u0, n, w, y1, m, sd) { return { u0: u0, u1: u0 + n * w, y0: 0.3, y1: y1, k: 3, n: n, m: m, r: 0.72, s: sd }; }      // 低い階の窓（店・事務所）
+        box(0, 445, 0, 45.8, 0, 27.2, dk, [   // 東口側
+          low(25, 9, B, 13.6, 3, 0.26), low(74.4, 82, B, 13.6, 3, 0.39),
           { u0: 25, u1: 25 + 9 * B, y0: 14.6, y1: 24.2, k: 1, n: 9, m: 1, r: 0.93, s: 0.21 },
           { u0: 74.4, u1: 74.4 + 82 * B, y0: 14.6, y1: 24.2, k: 1, n: 82, m: 1, r: 0.93, s: 0.34 }
         ], [   // 大手口側（川の方を向く面）
+          low(15, 11, B, 14.7, 3, 0.43), low(70, 12, B, 10.4, 2, 0.58), low(132.5, 30, 4.15, 7.7, 2, 0.66), low(265, 37, B, 14.7, 3, 0.86),
           { u0: 15, u1: 15 + 11 * B, y0: 15.7, y1: 23.6, k: 1, n: 11, m: 1, r: 0.93, s: 0.47 },            // 南の白い壁の窓
           { u0: 70, u1: 70 + 12 * B, y0: 11.0, y1: 24.8, k: 2, n: 12, m: 1, r: 1.0, s: 0.55 },              // ガラス面 12間
           { u0: 132.5, u1: 132.5 + 30 * 4.15, y0: 15.7, y1: 25.3, k: 1, n: 30, m: 1, r: 0.93, s: 0.63 },    // 赤い壁の縦長の窓 30間（間の灰色の壁には窓が無い）
           { u0: 132.5, u1: 132.5 + 30 * 4.15, y0: 8.1, y1: 11.2, k: 5, n: 30, m: 1, r: 0.6, s: 0.71 },      // その下の低い窓
           { u0: 265, u1: 265 + 37 * B, y0: 15.7, y1: 25.3, k: 1, n: 37, m: 1, r: 0.93, s: 0.82 }            // 北の白い壁の窓 37間
         ]);
-        box(0, 63.8, -13.5, -0.05, -13.8, 12, dk);      // 南西の低い棟
+        box(0, 63.8, -13.5, -0.05, 0, 12, dk, null, [low(1, 14, 4.4, 11, 3, 0.91)]);      // 南西の低い棟
         /* ---- 長岡赤十字病院（地上12階）。u＝川から見て左→右、v＝川の方へ ---- */
         frame(1750, 250, 38.5);
         var wl = 0.034, F0 = 10.4, FH = 4;               // 3階の床と、1階分の高さ
-        prism([[0.2,-71.5],[-67.2,-63.8],[-67.1,-41.8],[-59.1,-41.8],[-59.1,-37.1],[-65.1,-34.4],[-65.1,-27.8],[-54.7,-27.8],[-54.6,5.2],[-57.1,5.3],[-57.1,16.9],[5.6,16.7],[5.6,24.2],[12.7,24.2],[15.9,17.8],[81.8,16.3],[81.7,-0.6],[86.7,-0.7],[86.7,-3],[78.7,-4.3],[78.6,-12.6],[42.8,-12.5],[42.8,-21.4],[39.6,-21.5],[39.5,-34.8],[36.6,-34.8],[36.6,-37.7],[40.7,-40.8],[40.4,-45],[32.9,-54.6],[25.7,-53.8],[20.6,-65.3],[5.2,-65.3]], -13.8, 10, 0.013);   // 低層部（れんが色の2階建て。外形は PLATEAU）
+        prism([[0.2,-71.5],[-67.2,-63.8],[-67.1,-41.8],[-59.1,-41.8],[-59.1,-37.1],[-65.1,-34.4],[-65.1,-27.8],[-54.7,-27.8],[-54.6,5.2],[-57.1,5.3],[-57.1,16.9],[5.6,16.7],[5.6,24.2],[12.7,24.2],[15.9,17.8],[81.8,16.3],[81.7,-0.6],[86.7,-0.7],[86.7,-3],[78.7,-4.3],[78.6,-12.6],[42.8,-12.5],[42.8,-21.4],[39.6,-21.5],[39.5,-34.8],[36.6,-34.8],[36.6,-37.7],[40.7,-40.8],[40.4,-45],[32.9,-54.6],[25.7,-53.8],[20.6,-65.3],[5.2,-65.3]], 0, 10, 0.013, null, 2);   // 低層部（れんが色の2階建て。外形は PLATEAU）
         function rooms(u0, u1, n, m, r, sd, y) { return { u0: u0, u1: u1, y0: y || F0, y1: (y || F0) + m * FH, k: 3, n: n, m: m, r: r, s: sd }; }
         box(-36.5, -30.6, -5, 5.5, 10, 47.5, wl * 0.8);                                                                     // 左端の階段・バルコニー
         box(-30.6, -7.8, -5, 6.8, 10, 49, wl, [rooms(-30.6, -7.8, 4, 8, 0.58, 0.13), rooms(-19.2, -7.8, 2, 1, 0.6, 0.29, F0 + 8 * FH)], [rooms(-30.6, -7.8, 4, 8, 0.5, 0.37)]);   // 左の棟（最上階の左2間は吹き抜けの開口）
@@ -1789,9 +1792,9 @@
         var x = xz[2 * i] / 2, z = xz[2 * i + 1] / 2, k = kd[i];
         if (groundHeightAt(x, z) < 11.5 && nearWater(x, z)) continue;   // 川・河川敷・堤防の斜面は除く（実際の水面の近くだけ）
         var r = Math.random(), c, s, y;
-        if (k === 0) { c = r < 0.68 ? [1.0, 0.62, 0.28] : [0.86, 0.90, 1.0]; s = 3.2; y = 11.8 + 7; c = c.map(function (v) { return v * 0.55; }); }
-        else if (k === 1) { c = r < 0.5 ? [1.0, 0.70, 0.36] : [0.95, 0.96, 1.0]; s = 4.2; y = 11.8 + 9; c = c.map(function (v) { return v * 0.8; }); }
-        else { c = r < 0.5 ? [1.0, 0.96, 0.85] : [1.0, 0.12, 0.08]; s = 2.6; y = 11.8 + 1.0; c = c.map(function (v) { return v * 0.7; }); }
+        if (k === 0) { c = r < 0.68 ? [1.0, 0.62, 0.28] : [0.86, 0.90, 1.0]; s = 3.2; y = 2.5; c = c.map(function (v) { return v * 0.55; }); }
+        else if (k === 1) { c = r < 0.5 ? [1.0, 0.70, 0.36] : [0.95, 0.96, 1.0]; s = 4.2; y = 3.5; c = c.map(function (v) { return v * 0.8; }); }
+        else { c = r < 0.5 ? [1.0, 0.96, 0.85] : [1.0, 0.12, 0.08]; s = 2.6; y = 0.5; c = c.map(function (v) { return v * 0.7; }); }
         pos.push(x, y, z); col.push(c[0], c[1], c[2]); siz.push(s * (0.85 + Math.random() * 0.3)); pha.push(Math.random());
       }
       var g = new THREE.BufferGeometry();
@@ -12954,25 +12957,37 @@
         }
         /* 尾を長く引く花火（冠・柳・菊）が混みあう場面を軽くする（ユーザー要望）：尾の本数・長さ・寿命は変えず、1本の尾の中の粒だけを減らし、残した粒を大きくして見た目の量を保つ。
            冠・柳は両日の全演目でいつも（星の少ない小玉は弱めに）、菊は空の粒が多いときほど強く減らす */
-        var LTN = 0.70, LTZ = 1.20, LTH = 1.12, SGN = 0.66, SGZ = 1.42, SGH = 1.22;      // 尾の粒の残す割合・尾の粒の大きさ・頭玉の大きさ
+        var LTN = 0.70, LTZ = 1.20, LTH = 1.12, SGN = 0.66, SGZ = 1.42, SGH = 1.22, BGN = 0.68, BGZ = 1.30, BGH = 1.20, RGN = 0.62, RGZ = 1.40, RGH = 1.20, PMN = 0.60, PMZ = 1.42, PMH = 1.12, KKN = 0.62, KKZ = 1.42, KKH = 1.12;      // 尾の粒の残す割合・尾の粒の大きさ・頭玉の大きさ（SG＝小ぶりの冠・柳、BG＝大きい冠・柳、RG＝長く残る輪・円盤、PM＝椰子、KK＝菊）
+        // 1本の尾の中の粒だけを減らして大きくする（頭玉の数・尾の本数・長さ・寿命は変えない）。mn＝これより短い尾はそのまま、lo＝残す最少の粒、N＝残す割合、Z＝尾の粒の大きさ、H＝頭玉の大きさ、B＝大きくした分の明るさの調整（重なる所が白く飛ばないように）
+        function fewer(on, mn, lo, N, Z, H, B) { on.forEach(function (q) { if (q.tail < mn) return; var t9 = Math.max(lo, Math.round(q.tail * N)); if (t9 >= q.tail) return; q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; q.hsz = (q.tsz ? q.hsz : 1) * H; q.tsz = (q.tsz || 1) * Z; q.hb = (q.hb || 1) * B; q.tb = (q.tb || 1) * B; }); }
+        /* 開いた直後の細かい粒（牡丹・芯・千輪・小割の、星のすぐ後ろに付く直径1m前後の短い尾2粒）を、輪郭のぼけた大きめの1粒にまとめる（ユーザー要望）。
+           頭玉の数・尾の本数・寿命は変えない。2粒の中間に置き、大きさと明るさは、2粒ぶんの光の量と同じになるように合わせる */
+        /* 星のすぐ後ろに1粒だけ付く尾（牡丹・千輪）は、頭玉が自分で引く短い筋の中に隠れて見えないので、頭玉に吸収して、頭玉をその分だけ大きくする */
+        function merge2(stars) { stars.forEach(function (q) { if (q.tail === 1 && q.cat && q.cat !== SHAPE && !q.halo && !q.still && !q.bee && (q.step || 0.05) < 0.13 && !q.tip) { q.tail = 0; q.hsz = (q.tsz ? q.hsz : 1) * 1.07; q.tsz = q.tsz || 1; return; } if (q.tail !== 2 || !q.cat || q.cat === SHAPE || q.halo || q.still || q.bee || (q.size || 1.5) * (q.tsz || 1) > 2.6) return; var en = q.cat.end || 0.3; q.step = (q.step || 0.05) * 1.5; q.tail = 1; if (!q.tsz) q.hsz = 1; q.tsz = (q.tsz || 1) * 1.72; q.hb = q.hb || 1; q.tb = (q.tb || 1) * Math.min(2.2, 0.5 * (1 + Math.pow(en, -0.5))) * 0.95; }); return stars; }
         function lighten(stars, ty) {
-          var cr = ty === 'kamuro' || ty === 'yanagi'; if (!cr && ty !== 'kiku') return stars;
+          var cr = ty === 'kamuro' || ty === 'yanagi'; if (!cr && ty !== 'kiku' && ty !== 'ring' && ty !== 'palm') return stars;
           var on = stars.filter(function (q) { return !q.halo && !q.still && q.tail > 2 && !q.bee; });
+          /* 長く残る輪・円盤（米百俵の心の金の円盤など）と、椰子（天地人花火の先が緑に変わる玉など）。フェニックスは別に調整済みなので除く（ユーザー要望） */
+          if (ty === 'ring') { if (!inPhx()) fewer(on, 9, 8, RGN, RGZ, RGH, 0.9); return stars; }
+          if (ty === 'palm') { if (!inPhx()) fewer(on, 8, 7, PMN, PMZ, PMH, 0.92); return stars; }
+          if (ty === 'kiku' && e_ && e_.R < 60) { fewer(on, 3, 2, 0.5, 1.46, 1.10, 0.95); return stars; }      // 小さい菊
+          if (ty === 'kiku' && !inPhx()) { fewer(on.filter(function (q) { return q.tail === 3; }), 3, 2, 0.67, 1.36, 1.10, 0.94); fewer(on, 4, 3, KKN, KKZ, KKH, 0.92); }      // 尾を引く菊（天地人花火の橙・緑・青の大きな菊など）：混みあっていないときもいつも減らす
           var w = (cr ? 1 : Math.max(0, Math.min(1, (LOAD - 6000) / 16000))) * Math.max(0, Math.min(1, (on.length - 24) / 46)); if (w < 0.05) return stars;
           var tl = 1 - (1 - LTN) * w, hz = 1 + (LTH - 1) * w, tz = 1 + (LTZ - 1) * w;
-          on.forEach(function (q) { var t9 = Math.max(2, Math.round(q.tail * tl)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; q.hsz = (q.tsz ? q.hsz : 1) * hz; q.tsz = (q.tsz || 1) * tz; });
-          /* 小ぶりの冠・柳（純金箔24K などの金の玉。フェニックスは別に調整済みなので除く）：頭玉の数・尾の本数・長さ・寿命はそのままで、1本の尾の中の粒をさらに減らし、頭玉と尾の粒を大きくする（ユーザー要望） */
-          if (cr && e_ && e_.R < 90 && !inPhx()) on.forEach(function (q) { if (q.tail < 4) return; var t9 = Math.max(3, Math.round(q.tail * SGN)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; q.hsz *= SGH; q.tsz *= SGZ; });
+          on.forEach(function (q) { var t9 = Math.max(cr ? 2 : Math.min(3, q.tail), Math.round(q.tail * tl)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; q.hsz = (q.tsz ? q.hsz : 1) * hz; q.tsz = (q.tsz || 1) * tz; });
+          /* 冠・柳（純金箔24K・米百俵の心 などの金の玉。フェニックスは別に調整済みなので除く）：頭玉の数・尾の本数・長さ・寿命はそのままで、1本の尾の中の粒をさらに減らし、頭玉と尾の粒を大きくする（ユーザー要望） */
+          if (cr && e_ && !inPhx()) { if (e_.R >= 90) fewer(on, 4, 4, BGN, BGZ, BGH, 0.88); else fewer(on, 4, 3, SGN, SGZ, SGH, 1); }
           return stars;
         }
         function emit(x, y, z, stars, area) {
           var HL = area && !testMode ? glowUp(stars, area) : [];
+          if (HL.length > 120) HL = HL.filter(function (q, i) { q.size *= 1.24; q.bright *= 1.26; return i % 2 === 0; });      // 星の多い大玉のにじみの粒：半分にして、1個を大きく明るくする（にじみの明るさは同じ、描く量は約3割減）
           LOAD *= Math.exp(-Math.max(0, T - LOADT) / 3); if (T < LOADT) LOAD = 0; LOADT = T;
           stars.forEach(function (q) { if (q.tail > 1 && !q.bee && !q.cat && !q.den && (q.step || 0.05) < 0.11) { var tn = Math.max(1, Math.round(q.tail * (q.step || 0.05) / 0.11)); q.step = q.tail * (q.step || 0.05) / tn; q.tail = tn; } });      // 筋は0.11秒おきで切れ目なくつながる
           var thin = LOAD > LCAP ? 0.4 : LOAD > LCAP * 0.6 ? 0.62 : 1;
           if (thin < 1) stars.forEach(function (q) { if (q.tail > 3 && !q.cat) { var t9 = Math.max(3, Math.round(q.tail * thin)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; } });
           var room = sparkPool.used ? sparkPool.used() : 0; if (room > 0.5) stars.forEach(function (q) { if (q.tail > 5) { var t9 = Math.max(4, Math.round(q.tail * (room > 0.68 ? 0.45 : 0.65))); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; } });      // 空の粒がとても多いときは、尾の粒の間を広げて、光っている花火が途中で消えないようにする
-          if (area && !testMode && !(e_ && SJ(e_))) stars = lighten(coarse(x, y, z, stars), e_ && e_.ty);      // 正三尺玉は別に大きくしてあるので除く
+          if (area && !testMode && !(e_ && SJ(e_))) stars = merge2(lighten(coarse(x, y, z, stars), e_ && e_.ty));      // 正三尺玉は別に大きくしてあるので除く
           var total = 0, Ih = 0, It = 0, Ch = 0, Ct = 0; for (var i = 0; i < stars.length; i++) {
             var q = stars[i], tl0 = q.tail || 0, c0 = col(q.cs[q.cs.length > 1 ? 1 : 0]), e0 = (q.size || 1.5) * (q.size || 1.5) * (q.bright || 1.2) * (0.34 * c0[0] + 0.52 * c0[1] + 0.30 * c0[2]) * (q.wt == null ? 1 : q.wt); total += 1 + tl0;
             if (q.cat) { if (!q.delay) { Ch += e0; var w0_ = COLD[q.cs[q.cs.length > 1 ? 1 : 0]] ? 2.0 : LITEC[q.cs[q.cs.length > 1 ? 1 : 0]] ? 1.5 : 1; Ch += e0 * (w0_ - 1); for (var z0 = 1; z0 <= tl0; z0++) Ct += e0 * w0_ * Math.pow(q.cat.end, z0 / tl0) * 0.6; } continue; } Ih += e0; It += e0 * tl0 * 0.72 / (1 + (q.tfall || 1.3));
@@ -13270,8 +13285,8 @@
             /* 消え方：星の位置で点滅（ストロボ）・白くはじける */
             if (e.end === 'strobe' || e.end === 'crackle') {
               var cr = e.end === 'crackle', ts = Math.max(0.6, L - (cr ? 0.8 : Math.min(3, L * 0.45))), dur = cr ? 0.9 : L - ts + 0.6, src = st.filter(function (s) { return !s.o && s.v; }), extra = [], nS = Math.round((MOBILE ? 220 : LOAD > LCAP * 0.6 ? 300 : 560) * (cr ? 0.8 : 1)); while (src.length > nS) { src[(rnd() * src.length) | 0] = src[src.length - 1]; src.pop(); }      // 玉全体の星から均等に選ぶ（球の片側だけが点滅しないように）
-              src.forEach(function (s) { var m = cr ? 2 : 4, t0 = Math.min(ts, s.life * 0.62), d0 = Math.max(0.4, Math.min(dur, s.life * 1.06 - t0));
-                for (var h = 0; h < m; h++) { var tt = t0 + (h + rnd()) / m * d0; extra.push({ o: posAt(s, tt), d: [0, -1, 0], v: 3, k: 1, cs: [e.endc || 'white'], life: cr ? 0.12 : 0.10 + rnd() * 0.12, size: (cr ? 1.5 : 1.9) * big, bright: 2.2, delay: tt, drain: true, g: 0, wt: 0.03 }); } });
+              src.forEach(function (s) { var m = cr ? 2 : 3, t0 = Math.min(ts, s.life * 0.62), d0 = Math.max(0.4, Math.min(dur, s.life * 1.06 - t0));
+                for (var h = 0; h < m; h++) { var tt = t0 + (h + rnd()) / m * d0; extra.push({ o: posAt(s, tt), d: [0, -1, 0], v: 3, k: 1, cs: [e.endc || 'white'], life: cr ? 0.12 : 0.13 + rnd() * 0.16, size: (cr ? 1.5 : 1.9) * big, bright: 2.2, delay: tt, drain: true, g: 0, wt: 0.03 }); } });
               st = st.concat(extra);
             }
             if (e.sz) st.forEach(function (q) { q.size = (q.size || 1.5) * e.sz; });   // 白菊のように太く明るい玉
@@ -13283,7 +13298,7 @@
         /* のぼり玉の尾：線ではなく、のぼる途中でこぼれた火の粉の集まり。火の粉はその場に取り残され、散りながら落ち、ちらちら光って消える。
            頭のすぐ下だけは、燃えている光がにじんで短くつながる */
         function riser(sh, c, len, size, keep, thin) {      // keep：尾が残る秒（太い金の昇り尾など）
-          var fu = sh.fuse, big = size / 1.6, q = (typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.55 : 1), n = Math.max(10, Math.round(fu * (34 + 58 * size) * q * (keep && !thin ? 2.6 : thin ? 1.6 : 1))), hot = [0, 1, 2].map(function (h) { return c[h] + (1 - c[h]) * 0.55; }), emb = [Math.min(1, c[0] * 0.80 + 0.12), c[1] * 0.50, c[2] * 0.34], sw = rnd() * 6.28, i = 0;
+          var fu = sh.fuse, big = size / 1.6, q = (typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.55 : 1), n = Math.max(10, Math.round(fu * (34 + 58 * size) * q * (keep && !thin ? 2.6 : thin ? 1.6 : 1) * (testMode ? 1 : 0.62))), hot = [0, 1, 2].map(function (h) { return c[h] + (1 - c[h]) * 0.55; }), emb = [Math.min(1, c[0] * 0.80 + 0.12), c[1] * 0.50, c[2] * 0.34], sw = rnd() * 6.28, i = 0;
           sparkPool.spawn(n, function (j) {
             var u = (i++ + rnd()) / n, t = 0.04 + u * (fu - 0.08), f = sh.rk ? (1 - Math.exp(-sh.rk * t)) / sh.rk : t, e = sh.rk ? Math.exp(-sh.rk * t) : 1, p3 = j * 3, p4 = j * 4, r = rnd(), sp = 0.10 + 0.16 * rnd(), jt = 2.4 + 3.6 * big, a = rnd() * 6.283, m = Math.sqrt(rnd()) * jt, L1 = (0.32 + 1.35 * r * r * r) * (0.55 + 0.45 * len) * (1 - 0.35 * u); if (keep) { L1 = keep * (thin ? 0.65 + 0.45 * rnd() : 0.35 + 0.75 * rnd()); m *= thin ? 0.16 : 0.55 + 0.5 * rnd(); if (thin) sp *= 0.3; }      // thin：細く明るさのそろった筋（右岸の動画の昇り尾）
             sparkPool.pos[p3] = sh.x + sh.vx * f + Math.sin(sw + t * 9) * 0.25 * big; sparkPool.pos[p3 + 1] = 1 + sh.vy * f - 4.9 * sh.rg * t * t; sparkPool.pos[p3 + 2] = sh.z + sh.vz * f;
@@ -13291,7 +13306,7 @@
             for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = hot[h]; sparkPool.col2[p3 + h] = c[h]; sparkPool.col3[p3 + h] = emb[h]; }
             sparkPool.misc[p4] = 4.5; sparkPool.misc[p4 + 1] = 0.30; sparkPool.misc[p4 + 2] = 5; sparkPool.misc[p4 + 3] = (0.55 + 1.25 * rnd() * rnd()) * (1 - 0.30 * u) * (thin ? 0.30 : 1);
             sparkPool.fx[p4] = Math.max(0.02, L1 * (thin ? 0.45 : 0.18)); sparkPool.fx[p4 + 1] = thin ? -(1100 + L1 * 0.85) : -(900 + Math.max(0.03, L1 * 0.55)); sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
-            sparkPool.birth[j] = sh.birth + t; sparkPool.life[j] = L1; sparkPool.size[j] = (0.55 + 0.75 * rnd()) * (0.72 + 0.28 * big); sparkPool.seed[j] = rnd();
+            sparkPool.birth[j] = sh.birth + t; sparkPool.life[j] = L1; sparkPool.size[j] = (0.55 + 0.75 * rnd()) * (0.72 + 0.28 * big) * (testMode ? 1 : 1.27); sparkPool.seed[j] = rnd();
           });
           if (thin) return;
           var g = 5, w = 0;
