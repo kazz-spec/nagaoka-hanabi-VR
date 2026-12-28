@@ -1061,6 +1061,7 @@
       'vec3 gh(float x){ vec3 q = fract(vec3(x) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }',
       'void main(){',
       '  vec2 pc = gl_PointCoord * 2.0 - 1.0;',
+      '  if (vGr.x < -1.5) { float q9 = 1.0 - min(length(pc), 1.0); if (q9 < 0.02) discard; gl_FragColor = vec4(vColor, pow(q9, 2.4) * vAlpha); return; }',
       '  vec2 p = vec2(pc.x, -pc.y);',                       // NDC（y上向き）にそろえる
       '  vec2 dir = vStreak.xy;',
       '  vec2 perp = vec2(-dir.y, dir.x);',
@@ -2079,7 +2080,7 @@
       '  float flFr = 11.0 + flPh * 26.0;',                                  // 明滅の速さは粒ごとに違う
       '  float flRnd = fract(sin(dot(vec2(floor(uTime * flFr), aSeed * 127.1 + aBirth * 61.7), vec2(12.9898, 78.233))) * 43758.5453);',
       '  float blink = mix(1.0, step(flRnd, 0.60) * 0.94 + 0.06, smoothstep(0.55, 0.92, age));',   // 寿命の終盤はちかちかとランダムに点滅して消える
-      '  if (shed) blink = 1.0;',   // 火の粉は点滅させず、なめらかに消す
+      '  if (shed) blink = 1.0; else if (aFx.z < -3.5) blink = 0.6;',   // 火の粉は点滅させず、なめらかに消す
       '  if (aFx.y > -50.0) fade *= blink; else if (aFx.y > -500.0) fade *= aFx.z < -1.5 ? 1.0 : aFx.z < -0.5 ? 0.10 + 0.90 * (1.0 - exp(-abs(aMisc.x) * t)) : 0.50 + 0.50 * (1.0 - exp(-2.2 * t));',
       /* 正三尺玉の頭の粒子専用の開花後点滅：開花してから11.4秒後
          （11.4 <= t < 12.4）の1秒間だけ、その粒ごとに割り当てられた
@@ -2311,7 +2312,7 @@
          弾道は重力で曲がるので、尾もその弧に沿う */
       '  float lenPx = 0.0; vec2 sDir = vec2(0.0, -1.0); vec3 posC = pos;',
       '  float uT9 = aFx.y < -1099.5 ? 0.03 : uTailTime;',
-      '  if (uTailTime > 0.001 && tcA > 0.001) {',
+      '  if (uTailTime > 0.001 && tcA > 0.001 && aFx.z > -3.5) {',
       '    float tcP = max(tcA - uT9, 0.0);',
       '    float dragP = (k > 0.001) ? (1.0 - exp(-k * tcP)) / k : k < -0.001 ? G9(tcP) : tcP;',
       '    vec3 posP = position + aVel * dragP;',
@@ -2332,6 +2333,7 @@
       '  }',
       '  vStreak = vec4(sDir, lenPx, max(headPx * 0.5, 0.75)); if (aFx.z < -0.5) vStreak.w = -vStreak.w; vGr = vec2(aFx.z < -2.5 ? -1.0 : fract(aSeed * 17.3 + aBirth * 7.77) * 50.0, uTime);',
       '  float pSize = clamp(headPx * (1.0 + 0.7 * smoothstep(3.0, 6.0, headPx)) + lenPx, 0.0, 150.0);',
+      '  if (aFx.z < -3.5) { vGr.x = -2.0; vAlpha *= smoothstep(0.10, 0.90, t); pSize = min(pSize, 110.0); if (uReflect > 0.5) valid = 0.0; }',   // にじみは玉が開くにつれて出る（開いた瞬間に重なって白くならないように）
       '  vHalfS = max(pSize * 0.5, 0.001);',
       '  gl_PointSize = pSize * valid;',
       '  gl_Position = projectionMatrix * (modelViewMatrix * vec4(posC, 1.0));',
@@ -4376,9 +4378,19 @@
          寿命は合計5秒。約1.5秒までは姿を保ち、そこから徐々に薄くなって
          5秒で完全に消える（フェードは SMOKE_VERT 側）。
          ナイアガラの窓では出さない（spawnSmoke 側でも遮断される） */
+      if (testMode && !opt.smokeTint && opt.radius >= 9 && opt.radius <= 60 && (opt.boomScale != null ? opt.boomScale <= 0.5 : opt.noGlitter) && smokeEffective() && !niagaraActive()) {
+        smokePool.spawn(MOBILE ? 1 : 2, function (j) {
+          var p3 = j * 3, r = opt.radius, v = 0.50 * (0.9 + 0.2 * Math.random());
+          smokePool.pos[p3] = cx + (Math.random() - 0.5) * r * 0.9; smokePool.pos[p3 + 1] = cy + (Math.random() - 0.5) * r * 0.7; smokePool.pos[p3 + 2] = cz + (Math.random() - 0.5) * r * 0.9;
+          smokePool.vel[p3] = 3 + Math.random() * 2; smokePool.vel[p3 + 1] = 0.3 + 0.6 * Math.random(); smokePool.vel[p3 + 2] = 0;
+          smokePool.col[p3] = v; smokePool.col[p3 + 1] = v; smokePool.col[p3 + 2] = v * 1.06;
+          smokePool.birth[j] = T + 0.12 + Math.random() * 0.2; smokePool.life[j] = 2.0 + Math.random() * 0.9; smokePool.size[j] = r * (2.5 + 0.9 * Math.random()) + 3; smokePool.alpha[j] = 0.20 * (0.7 + 0.6 * Math.random()); smokePool.seed[j] = 2 + Math.random();
+        });
+      }
       if (opt.smokeTint && !niagaraActive()) {
         var sN = opt.radius >= 200 ? 13 : (opt.radius >= 100 ? 9 : 6);
-        spawnSmoke(cx, cy, cz, sN, {
+        if (testMode && opt.radius >= 290) spawnSmoke(cx, cy, cz, MOBILE ? 16 : 30, { tint: [0.60, 0.60, 0.62], alpha: 0.17, size: [170, 290], life: [11, 15], spread: opt.radius * 0.55, ySpread: opt.radius * 0.50 });
+        else spawnSmoke(cx, cy, cz, sN, {
           tint: [0.60, 0.60, 0.62], alpha: 0.38, size: [78, 148], life: [5, 5],
           spread: opt.radius * 0.34, ySpread: opt.radius * 0.18
         });
@@ -9670,7 +9682,7 @@
       this.mat.uniforms.uTime.value = t;
       this.mat.uniforms.uPixelFactor.value = pf;
     };
-    var smokePool = new SmokePool(MOBILE ? 650 : 1100);   // 煙（寿命5秒）の滞留分を賄える容量にする
+    var smokePool = new SmokePool(MOBILE ? 650 : 2200);   // 煙（寿命5秒）の滞留分を賄える容量にする
 
     /* 煙のON/OFF（UIの「煙」ボタン。既定はON）：OFFの間は新しい煙を
        一切出さず、既に出ている煙も消して表示自体を止める。
@@ -12754,7 +12766,7 @@
                   snow: [0.93, 0.95, 1.0], warm: [0.96, 0.84, 0.68], blush: [1, .90, .83], pgold: [1, 0.66, 0.38], porange: [1, 0.54, 0.28], kgold: [1, 0.64, 0.42], kogane: [1, 0.54, 0.31], pred: [1, 0.40, 0.38], ppink: [1, 0.60, 0.78], pviolet: [0.76, 0.60, 1], pblue: [0.55, 0.70, 1], paqua: [0.62, 0.92, 1], pyellow: [1, 0.88, 0.50], dred: [1, 0.24, 0.20],
                   rgold: [1, 0.52, 0.20], hgold: [1, 0.61, 0.24], bronze: [0.80, 0.30, 0.08], horange: [1, 0.43, 0.13], hpink: [1, 0.42, 0.66], hviolet: [0.70, 0.45, 1], hblue: [0.28, 0.46, 1], haqua: [0.42, 0.88, 1], hyellow: [1, 0.76, 0.28], hred: [1, 0.23, 0.19] };      // 最後の10色：淡い色（kgold・pgold・kogane・porange・ppink など）を、粒の密な玉用に濃くしたもの
         var PC9 = { white: [0.98, 0.94, 0.87], silver: [0.86, 0.90, 0.98], gold: [1, 0.47, 0.17], orange: [1, 0.33, 0.07], yellow: [1, 0.62, 0.20], platinum: [0.95, 0.66, 0.36], pink: [1, 0.27, 0.58], blue: [0.10, 0.22, 1], magenta: [1, 0.10, 0.50] };      // リストの花火の白・銀・金・橙
-        var col = function (n) { return P[n] || P.gold; }, colC = function (n) { return PC9[n] || P[n] || P.gold; }, rnd = Math.random;
+        var col = function (n) { return P[n] || P.gold; }, colC = function (n) { return PC9[n] || P[n] || P.gold; }, rnd = Math.random, colG = function (n, g, hh, wb) { var c = colC(n), w = glowW(c), h = WHT[n], b = h ? (wb ? 1.85 : 1) : Math.max(GLB[n] || 1, 1 + (g - 1) * w); if (hh) b *= h ? (wb ? h : 0) : w; return [c[0] * b, c[1] * b, c[2] * b]; };   // colG＝発光を上げた色（hh＝にじみ、wb＝最後まで白・銀の星）
         var pick = function (mix, i) { return mix[i % mix.length]; };   // mix＝同時に混ざる色の並び。各要素は時間とともに変わる色の並び
         var LAG = 0;   // 画面の1コマ分の遅れ（開花の時刻を表どおりにする）
         /* 星を粒の列（頭＋尾）として出す。st: {d:[x,y,z] 向き, v 初速, cs 色の並び, life, tail 尾の粒数, step 尾の間隔秒, size, bright, g 垂れ方, k 減速, bee, blink, tw, delay} */
@@ -12769,7 +12781,24 @@
           EXS *= Math.exp(-Math.max(0, T - EXT) / 0.9); if (T < EXT) EXS = 0; EXT = T; EXS += a; var n = EXS / 60000;
           return Math.min(1, 0.62 + a / 40000) * Math.max(0.42, Math.min(1, 1.15 / Math.pow(Math.max(0.2, n), 0.33)));
         }
+        /* 発光（ユーザー要望：小さい花火と青い花火の発光を上げる）。小さい玉ほど（半径85m以下）、また青い星は、頭の明るさを色ごとに上げ、星のまわりにやわらかい光のにじみを重ねる。
+           金・白のようにもともと明るい色は、白く飛ばないようにほとんど変えない */
+        var GLB = { blue: 2.0, hblue: 1.6, pblue: 1.3, purple: 1.35, violet: 1.15 };   // 青・紫は目に暗く感じるので、明るさを足す
+        var WHT = { white: 0.45, silver: 0.6, snow: 0.45 };   // 白・銀：そのままではグレーに見えるので、最後まで白い星だけ明るくする（白→赤のように変わる星の最初の白は変えない）
+        function glowW(q) { return Math.max(0.10, Math.min(1, (0.60 - (0.30 * q[0] + 0.55 * q[1] + 0.15 * q[2])) / 0.22)); }
+        function glowUp(st, area) {
+          var g0 = 0.8 * Math.max(0, Math.min(1, (85 - Math.sqrt(area)) / 45)), hl = [], lt = densityMode === 'light', pal = st.some(function (s) { return s.arm; });   // 軽量モードは明るさだけ上げ、にじみの粒は足さない
+          if (pal) g0 *= 0.35;   // 椰子：星が束になって重なるので控えめに（にじみは腕の先の星だけ）
+          st.forEach(function (s) {
+            if (!s.cat || s.halo || s.v < 1) return; var B = 1, W = 0; s.cs.forEach(function (c) { B = Math.max(B, GLB[c] || 1); W = Math.max(W, glowW(colC(c))); });
+            var wb = !pal && !!WHT[s.cs[s.cs.length - 1]]; if (g0 * W < 0.02 && B < 1.01 && !wb) return; s.gn = 1 + g0; s.wb = wb;
+            if (!lt && (!pal || s.arm) && s.nj && !s.bee && !s.tcut && (g0 * W > 0.1 || B > 1.1 || wb) && hl.length < 900) { var h = {}; for (var k in s) h[k] = s[k]; h.tail = 0; h.halo = 1; h.blink = 0; h.size = s.size * 7; h.bright = s.bright * (B > 1.4 ? 0.34 : 0.22); hl.push(h); }
+          });
+          if (hl.length > 110) { var dn = Math.sqrt(110 / hl.length); hl.forEach(function (h) { h.bright *= dn; }); }      // 星が密な玉ほど、にじみの重なりで白くならないよう1つずつを弱める
+          return hl;
+        }
         function emit(x, y, z, stars, area) {
+          var HL = area && !testMode ? glowUp(stars, area) : [];
           LOAD *= Math.exp(-Math.max(0, T - LOADT) / 3); if (T < LOADT) LOAD = 0; LOADT = T;
           stars.forEach(function (q) { if (q.tail > 1 && !q.bee && !q.cat && !q.den && (q.step || 0.05) < 0.11) { var tn = Math.max(1, Math.round(q.tail * (q.step || 0.05) / 0.11)); q.step = q.tail * (q.step || 0.05) / tn; q.tail = tn; } });      // 筋は0.11秒おきで切れ目なくつながる
           var thin = LOAD > LCAP ? 0.4 : LOAD > LCAP * 0.6 ? 0.62 : 1;
@@ -12781,6 +12810,7 @@
           }
           var lim = function (v) { return Math.max(0.05, Math.min(1.25, v)); }, EX = area ? expo(area) : 1, BT = area ? lim(EX * ET * area / Math.max(1, It)) : 1, BR = area ? lim(EX * EH * area / Math.max(1, Ih)) : 1;   // 面積あたりの光の量をそろえる
           var OV = area ? overlap(x, y, z, area) : 1, CH = area ? Math.min(1, CHM * OV * area / Math.max(1, Ch)) : 1, CT = area ? Math.min(1, CTM * OV * area / Math.max(1, Ct)) : 1;      // リストの粒：面積あたりの光が多すぎるとき（長い尾が重なる冠など）だけ抑え、金色を残す
+          if (HL.length && room < 0.5) { stars = stars.concat(HL); total += HL.length; }
           LOAD += total;
           if (It > 0 && area) BR = Math.min(BR, Math.max(1.0, BT * 1.6));
           var si = 0, ph = 0;
@@ -12788,7 +12818,7 @@
             while (si < stars.length && ph > (stars[si].tail || 0)) { si++; ph = 0; }
             var s = stars[Math.min(si, stars.length - 1)], p3 = j * 3, p4 = j * 4;
             if (ph === 0) { s.seed = s.sd ? s.sd + (rnd() - 0.5) * 0.03 : rnd(); s.g_ = (s.g == null ? 0.15 : s.g) * (s.nj ? 1 : 0.9 + 0.2 * rnd()); s.k_ = (s.k || 1.11) * (s.nj ? 1 : 0.96 + 0.08 * rnd()); }
-            var cs = s.cs, cf = s.cat ? colC : col, a = cf(cs[0]), b = cf(cs[1] || cs[0]), c = cf(cs[2] || cs[1] || cs[0]);
+            var cs = s.cs, cf = s.cat ? s.gn ? colG : colC : col, a = cf(cs[0], s.gn, s.halo, s.wb), b = cf(cs[1] || cs[0], s.gn, s.halo, s.wb), c = cf(cs[2] || cs[1] || cs[0], s.gn, s.halo, s.wb);
             if (s.tip && ph === 0) { if (typeof s.tip === 'string') a = b = c = col(s.tip); else { a = col(s.tip[0]); b = c = col(s.tip[1]); } }
             var bd = ph * (s.step || 0.05) + (s.delay || 0), tl = s.tail || 0, dim = s.cat ? (ph === 0 ? 1 : 0.9 * Math.pow(s.cat.end, ph / tl)) : ph === 0 ? (s.hd || 1) : 0.72 * Math.pow(1 - ph / (tl + 1), s.tfall || 1.3);
             sparkPool.pos[p3] = x + (s.o ? s.o[0] : 0); sparkPool.pos[p3 + 1] = y + (s.o ? s.o[1] : 0); sparkPool.pos[p3 + 2] = z + (s.o ? s.o[2] : 0);
@@ -12799,11 +12829,11 @@
             var fl0 = cs[0] === 'white' || cs[0] === 'yellow' || cs[0] === 'silver', t1_ = s.ch && s.ch.length ? s.ch[0] : cs.length > 2 ? Math.min(0.75, s.life * 0.24) : (fl0 ? Math.min(0.65, s.life * 0.28) : Math.min(1.25, s.life * 0.42));
             sparkPool.fx[p4] = s.tip && ph === 0 && typeof s.tip !== 'string' ? s.life * 0.7 : cs.length > 1 && !(ph > 0 && s.tcut) ? (s.ab ? Math.max(0.01, t1_ - ph * (s.step || 0.05) * s.ab) : t1_) : 0;      // ab：冠・柳は、筋の根もとまで同時に色が変わる
             sparkPool.fx[p4 + 1] = -(100 + 200 * (s.hk && ph === 0 ? 5 : s.cat && !s.md ? 4 : s.md || 0) + (cs.length > 2 ? Math.max(0.02, (s.ch && s.ch.length > 1 ? s.ch[1] : Math.min(1.9, s.life * 0.55)) - (s.ab ? ph * (s.step || 0.05) * s.ab : 0)) : 90));                       // 明るさは終わり近くまで保ち、最後にすっと消える
-            sparkPool.fx[p4 + 2] = s.still ? (s.still === 2 ? -3 : -2) : ph > 0 && !s.bee ? -1 : s.bee || 0;
+            sparkPool.fx[p4 + 2] = s.halo ? -4 : s.still ? (s.still === 2 ? -3 : -2) : ph > 0 && !s.bee ? -1 : s.bee || 0;
             sparkPool.fx[p4 + 3] = (s.blink && ph === 0) ? -(80 + s.blink) : 0;
             sparkPool.misc[p4] = s.k_; sparkPool.misc[p4 + 1] = s.g_; sparkPool.misc[p4 + 2] = s.tw || 0; sparkPool.misc[p4 + 3] = (s.bright || 1.2) * dim * (s.cat ? EX * (ph ? TBR * CT : CH) : ph === 0 ? BR : BT);
             sparkPool.birth[j] = T + bd - LAG; sparkPool.life[j] = Math.max(0.05, ph > 0 && s.tcut ? Math.min(s.life, s.tcut * (0.85 + 0.3 * s.seed)) - bd * 0.3 : s.life - (s.drain ? 0 : bd * 0.85));
-            sparkPool.size[j] = (s.size || 1.5) * (ph === 0 ? (s.tcut && !s.cat ? 1.45 : 1) : s.cat ? 1 - 0.45 * ph / tl : 0.86 - 0.3 * ph / (tl + 1)) * (0.88 + 0.24 * s.seed);
+            sparkPool.size[j] = (s.size || 1.5) * (s.tsz ? (ph ? s.tsz : s.hsz) : 1) * (ph === 0 ? (s.tcut && !s.cat ? 1.45 : 1) : s.cat ? (1 - 0.45 * ph / tl) : 0.86 - 0.3 * ph / (tl + 1)) * (0.88 + 0.24 * s.seed);
             sparkPool.seed[j] = s.seed; ph++;
           });
         }
@@ -12977,6 +13007,8 @@
             } else if (ty === 'kamuro' || ty === 'yanagi') {
               n = N0 = e.n || Math.round(Math.max(36, Math.min(300, 40 + R * 1.2))); var yn = ty === 'yanagi', tk = Math.max(PB.tail, tl != null ? tl : 0, Math.min(3.3, L * 0.42));      // 冠・柳の長い引きは、動画の長さに合わせて伸ばす
               layer(n, 1, mix, { tl: tk, cnt: 0.62, ch: [0.45, 1.6], g: yn ? 0.34 : 0.19, tip: e.tip });
+              if (SJ(e)) st.forEach(function (q) { if (q.v > 5) { q.hsz = 2.0; q.tsz = 2.6; } }); else if (!yn && inPhx()) { var d3 = SHOW_DAY === '0803', dk = Math.max(0, Math.min(1, (1350 - Math.hypot(camera.position.x - x, camera.position.z - z)) / 600)); st.forEach(function (q) { if (q.v > 5) { q.hsz = 1 + (d3 ? 0.2 : 0.45) * dk; q.tsz = 1 + (d3 ? 0.35 : 0.8) * dk; } }); }      // フェニックスの冠：頭玉と尾の粒を大きくする（8月3日は濃い色を保つため控えめ。遠くで何玉も重なる冠は、白く飛ばないようもとの大きさに近づける）
+                   // 正三尺玉：頭玉と尾の粒を大きくする（遠いため、もとの大きさでは画面で1ピクセルに満たない）
               if (e.core) e.core.forEach(function (cc, q) { layer(Math.max(16, Math.round(n * 0.2)), q ? 0.52 : 0.34, [cc], { P: cat(16), tl: 0, g: 0.16, lf: Math.min(1, 3 / L), dense: 1 }); });
             } else if (ty === 'palm') {
               n = e.n || 14; layer(n, 1, mix, { tl: L > 6 ? 3.2 : Math.max(e.pt || 0, Math.min(2.4, L * 0.62)), g: L > 6 ? 0.10 : 0.22, tip: e.tip });
@@ -13001,7 +13033,7 @@
               if (e.ft === 'thunder') for (i = 0; i < 4; i++) st.push({ o: [(rnd() - 0.5) * R * 0.7, (rnd() - 0.5) * R * 0.5, 0], d: [0, -1, 0], v: 1, k: 1, g: 0, cs: ['white', 'cream'], ch: [0.4], life: 0.5 + (e.dur || 0.7) * 0.8, size: Math.min(20, 6 + R * 0.09), bright: 2.0, delay: dl + 0.08 + i * (e.dur || 0.7) * 0.22, drain: true, wt: 0 });
               ds = spin(dirs(n, 0.3)); var g_ = DR(K, dl + 0.15);
               for (i = 0; i < n; i++) {
-                var rr2 = (0.45 + 0.55 * Math.pow(rnd(), 0.6)) * R * (kw ? 0.62 : 0.94) * (kw ? 1 : g_ / DR(K, 1.6)), o3 = [ds[i][0] * rr2, ds[i][1] * rr2 - 1.2 * dl * dl, ds[i][2] * rr2], cs = pick(mix, i), dly = dl + (e.dur && e.ft !== 'thunder' ? e.dur * Math.min(1, Math.max(0, rr2 / (R * 0.94) * 1.15 - 0.3 + 0.2 * rnd())) : rnd() * (kw ? 0.18 : 0.38)), m2 = Math.max(9, Math.round(Math.min(30, 8 + r2 * 0.7))), dd2 = spin(dirs(m2, 0.12));
+                var rr2 = (0.45 + 0.55 * Math.pow(rnd(), 0.6)) * R * (kw ? 0.62 : 0.94) * (kw ? 1 : g_ / DR(K, 1.6)), o3 = [ds[i][0] * rr2, ds[i][1] * rr2 - 1.2 * dl * dl, ds[i][2] * rr2], cs = pick(mix, i), dly = dl + (e.dur && e.ft !== 'thunder' ? e.dur * Math.min(1, Math.max(0, rr2 / (R * 0.94) * 1.15 - 0.3 + 0.2 * rnd())) : rnd() * (kw ? 0.18 : 0.38)), m2 = Math.max(9, Math.round(Math.min(30, 8 + r2 * 0.7))), dd2 = spin(dirs(m2, 0.12)); KIDS.push([o3, dly, r2]);
                 if (e.ft === 'thunder') { thunder(st, o3, dl + rnd() * (e.dur || 0.7), r2 * 1.4, cs[0]); continue; }
                 if (e.ft === 'cloud') { thunder(st, o3, dly, r2 * 0.9, 'white'); dirs(30, 0.5).forEach(function (d) { st.push({ o: o3, d: d, v: r2 * 1.6 * (0.3 + 0.7 * Math.sqrt(rnd())), k: 1.4, cs: ['white', 'gold'], ch: [0.4], life: L2 * (0.6 + 0.45 * rnd()), tail: 0, size: 0.95, bright: 1.0, g: 0.10, delay: dly + 0.03, drain: true, blink: 8 }); }); continue; }      // 一斉に光って金の火の粉の雲になる
                 if (e.ft === 'puff') { var dp = dl + rnd() * 0.6; thunder(st, o3, dp, r2 * 0.9, 'white'); dirs(40, 0.5).forEach(function (d) { st.push({ o: o3, d: d, v: r2 * 1.7 * (0.4 + 0.6 * Math.sqrt(rnd())), k: 1.7, cs: ['white', 'gold'], ch: [0.35], life: L2 * (0.6 + 0.45 * rnd()), tail: 0, size: 0.8, bright: 0.65, g: 0.10, delay: dp + 0.05, drain: true, blink: 9 }); }); continue; }
@@ -13107,21 +13139,52 @@
         var place = function (w) { return leftBankSite(w, 0); }, gp = function (g, i, w) { return g.ps ? [g.ps[i][0], g.ps[i][2]] : place(w == null ? g.xs[i] : w); }, yawd = function (g, i, st) { if (g.yw) { var y7 = g.yw[i] * Math.PI / 180, c7 = Math.cos(y7), s7 = Math.sin(y7); st.forEach(function (s) { s.d = [s.d[0] * c7 - s.d[2] * s7, s.d[1], s.d[0] * s7 + s.d[2] * c7]; }); } };   // w＝左岸の打ち上げライン上の位置（実寸。長生橋の西端が約110、大手大橋の西端が約950、その先は下流）
         /* 開花の煙：花火の光に照らされて薄く見え、風に流れながらほどけて消える（無色）。種の番号を2以上にすると、むらのある薄い煙として描く。
            同時に多く開く場面では1発あたりを薄くして、花火の色を隠さない */
+        /* 煙の濃さ（ユーザー指摘：煙が出ない）：はじめの約6分は空が明るい青で、薄い煙は溶けて見えないので、濃く・明るくする。夜の空では、それより控えめ。
+           少し前に出した煙が多い（続けて多く開いた）ときは薄くして、花火の色を隠さない */
+        var KIDS = [];      // いま開いた玉の小割：[位置, 開くまでの秒, 半径]
+        var SMN = 0, SMT = 0;
+        function dusk() { if (testMode) return 0; var d = Math.max(0, Math.min(1, 1 - T / 360)); return d * d * (3 - 2 * d); }
+        function smkA(n) { var dt = T - SMT; SMN = dt < 0 || dt > 20 ? n : SMN * Math.exp(-dt / 3) + n; SMT = T; return SMK * (1.35 + 1.75 * dusk()) / Math.sqrt(1 + SMN / 130); }
         function puff(x, y, z, R, th, lit, Lf, dl) {      // lit：照らされた色
-          if (!smokeEffective() || niagaraActive()) return;
-          var u = Math.max(0.40, Math.min(2.2, R / 95)), dn = Math.max(0.40, Math.min(1, Math.sqrt(th || 1) * 1.2)), n = Math.max(2, Math.round((R >= 200 ? 14 : R >= 100 ? 10 : R >= 45 ? 7 : 3) * dn)), dd = spin(dirs(n, 0.6));
+          if (!smokeEffective()) return; var nia = niagaraActive(); if (nia && testMode) return;      // ナイアガラの間も開花の煙は出す。ただし、カーテンにかかる低い煙は出さない（下のふちを水面から25m以上に）
+          var u = Math.max(0.40, Math.min(2.2, R / 95)), dn = Math.max(0.40, Math.min(1, Math.sqrt(th || 1) * 1.2)), n = Math.max(2, Math.round((R >= 200 ? 14 : R >= 100 ? 10 : R >= 45 ? 7 : 3) * dn)), dd = spin(dirs(n, 0.6)), al = smkA(n), gl = 1 + 0.25 * dusk();
           smokePool.spawn(n, function (j, i) {
-            var p3 = j * 3, d = dd[i] || [0, 0, 0], r = R * (0.15 + 0.50 * rnd()), v = 0.9 + 0.2 * rnd();
+            var p3 = j * 3, d = dd[i] || [0, 0, 0], r = R * (0.15 + 0.50 * rnd()), v = (0.9 + 0.2 * rnd()) * gl, gy = y + d[1] * r * 0.8, sz = (95 + 75 * rnd()) * u;
             smokePool.pos[p3] = x + d[0] * r; smokePool.pos[p3 + 1] = y + d[1] * r * 0.8; smokePool.pos[p3 + 2] = z + d[2] * r;
             smokePool.vel[p3] = d[0] * R * 0.05 + 5 + rnd() * 3; smokePool.vel[p3 + 1] = d[1] * R * 0.03 + 0.6 + rnd(); smokePool.vel[p3 + 2] = d[2] * R * 0.05;
             if (lit) for (var h = 0; h < 3; h++) smokePool.col[p3 + h] = (0.10 + 0.72 * col(lit)[h]) * v; else { smokePool.col[p3] = 0.50 * v; smokePool.col[p3 + 1] = 0.50 * v; smokePool.col[p3 + 2] = 0.53 * v; }
-            smokePool.birth[j] = T + (Lf ? (dl || 0) + 0.05 + rnd() * 0.2 : 0.15 + rnd() * 0.5); smokePool.life[j] = Lf ? Lf * (0.9 + 0.3 * rnd()) : 5 + rnd() * 2.5; smokePool.size[j] = (95 + 75 * rnd()) * u; smokePool.alpha[j] = SMK * dn * (0.7 + 0.6 * rnd()); smokePool.seed[j] = 2 + rnd();
+            smokePool.birth[j] = T + (Lf ? (dl || 0) + 0.05 + rnd() * 0.2 : 0.15 + rnd() * 0.5); smokePool.life[j] = Lf ? Lf * (0.9 + 0.3 * rnd()) : 5 + rnd() * 2.5; smokePool.size[j] = nia ? Math.max(1, Math.min(sz, 1.2 * (gy - 25))) : sz; smokePool.alpha[j] = (nia && gy < 60 ? 0 : al) * dn * (0.7 + 0.6 * rnd()); smokePool.seed[j] = 2 + rnd();
+          });
+        }
+        /* 小割の煙（ユーザー要望）：小割の一つひとつの場所に小さな煙を出す。2〜3秒で早めに消える */
+        function kidSmoke(x, y, z, KS) {
+          if (!smokeEffective()) return; var nia = niagaraActive(); if (nia && testMode) return;
+          var m = MOBILE || KS.length > 70 ? 1 : 2, st = Math.max(1, Math.ceil(KS.length / 90)), L = KS.filter(function (q, i) { return i % st === 0; }), al = smkA(L.length * 0.30) * 2.6, gl = 1 + 0.25 * dusk();
+          smokePool.spawn(L.length * m, function (j, i) {
+            var q = L[Math.floor(i / m)], p3 = j * 3, r = q[2], v = (0.9 + 0.2 * rnd()) * gl, gy = y + q[0][1] + (rnd() - 0.5) * r * 0.7, sz = r * (2.5 + 0.9 * rnd()) + 3;
+            smokePool.pos[p3] = x + q[0][0] + (rnd() - 0.5) * r * 0.9; smokePool.pos[p3 + 1] = gy; smokePool.pos[p3 + 2] = z + q[0][2] + (rnd() - 0.5) * r * 0.9;
+            smokePool.vel[p3] = 3 + rnd() * 2; smokePool.vel[p3 + 1] = 0.3 + 0.6 * rnd(); smokePool.vel[p3 + 2] = 0;
+            smokePool.col[p3] = 0.50 * v; smokePool.col[p3 + 1] = 0.50 * v; smokePool.col[p3 + 2] = 0.53 * v;
+            smokePool.birth[j] = T + q[1] + 0.12 + rnd() * 0.2; smokePool.life[j] = 2.0 + rnd() * 0.9; smokePool.size[j] = nia ? Math.max(1, Math.min(sz, 1.2 * (gy - 25))) : sz; smokePool.alpha[j] = (nia && gy < 60 ? 0 : al) * (0.7 + 0.6 * rnd()); smokePool.seed[j] = 2 + rnd();
+          });
+        }
+        function inPhx() { for (var i = ACTS.length - 1; i >= 0; i--) if (ACTS[i].start <= T + 0.5) return !!ACTS[i].phx; return false; }      // いまの演目がフェニックスか
+        function SJ(e) { return e.ty === 'kamuro' && e.fu === 8.9 && e.R > 250; }      // 正三尺玉
+        /* 正三尺玉の煙：玉の大きさに見合う大きな煙が、開いてから約3秒かけて全体に広がり、10秒ほど残って薄れる */
+        function bigSmoke(x, y, z, R) {
+          if (!smokeEffective() || (testMode && niagaraActive())) return; var n = MOBILE ? 18 : 34, dd = spin(dirs(n, 0.6)), al = smkA(n) * 1.25, gl = 1.35 + 0.25 * dusk();
+          smokePool.spawn(n, function (j, i) {
+            var p3 = j * 3, d = dd[i] || [0, 0, 0], f = Math.sqrt(rnd()), r = R * (0.10 + 0.62 * f), v = (0.9 + 0.2 * rnd()) * gl, gy = Math.max(60, y + d[1] * r * 0.85 - 20), sz = R * (0.62 + 0.40 * rnd());
+            smokePool.pos[p3] = x + d[0] * r; smokePool.pos[p3 + 1] = gy; smokePool.pos[p3 + 2] = z + d[2] * r;
+            smokePool.vel[p3] = d[0] * R * 0.03 + 4 + rnd() * 3; smokePool.vel[p3 + 1] = d[1] * R * 0.012 + 0.4 * rnd(); smokePool.vel[p3 + 2] = d[2] * R * 0.03;
+            smokePool.col[p3] = 0.50 * v; smokePool.col[p3 + 1] = 0.50 * v; smokePool.col[p3 + 2] = 0.53 * v;
+            smokePool.birth[j] = T + 0.2 + 2.6 * f * (0.7 + 0.5 * rnd()); smokePool.life[j] = 12 + rnd() * 5; smokePool.size[j] = niagaraActive() ? Math.max(1, Math.min(sz, 1.2 * (gy - 25))) : sz; smokePool.alpha[j] = al * (0.7 + 0.6 * rnd()); smokePool.seed[j] = 2 + rnd();
           });
         }
         function haze(x, y, z, H) {      // 仕掛けの足元に残る低い煙
           if (!smokeEffective() || niagaraActive()) return;
-          smokePool.spawn(2, function (j) { var p3 = j * 3; smokePool.pos[p3] = x + (rnd() - 0.5) * H * 0.3; smokePool.pos[p3 + 1] = y + H * (0.10 + 0.25 * rnd()); smokePool.pos[p3 + 2] = z; smokePool.vel[p3] = 3 + rnd() * 3; smokePool.vel[p3 + 1] = 0.8 + rnd(); smokePool.vel[p3 + 2] = 0;
-            smokePool.col[p3] = 0.46; smokePool.col[p3 + 1] = 0.46; smokePool.col[p3 + 2] = 0.49; smokePool.birth[j] = T + 0.2; smokePool.life[j] = 4 + rnd() * 2.5; smokePool.size[j] = H * (0.6 + 0.5 * rnd()) + 14; smokePool.alpha[j] = SMK * 0.7; smokePool.seed[j] = 2 + rnd(); });
+          var al = smkA(1); smokePool.spawn(2, function (j) { var p3 = j * 3; smokePool.pos[p3] = x + (rnd() - 0.5) * H * 0.3; smokePool.pos[p3 + 1] = y + H * (0.10 + 0.25 * rnd()); smokePool.pos[p3 + 2] = z; smokePool.vel[p3] = 3 + rnd() * 3; smokePool.vel[p3 + 1] = 0.8 + rnd(); smokePool.vel[p3 + 2] = 0;
+            smokePool.col[p3] = 0.46; smokePool.col[p3 + 1] = 0.46; smokePool.col[p3 + 2] = 0.49; smokePool.birth[j] = T + 0.2; smokePool.life[j] = 4 + rnd() * 2.5; smokePool.size[j] = H * (0.6 + 0.5 * rnd()) + 14; smokePool.alpha[j] = al * 0.55; smokePool.seed[j] = 2 + rnd(); });
         }
         function shell(A, e) {
           var H = e.H, fu = e.fu || Math.max(1.6, 5.7 * Math.sqrt(H / 350)), RK = e.R > 200 ? 0.10 : 0.182, RG = e.R > 200 ? 0.36 : 0.437, DF = (1 - Math.exp(-RK * fu)) / RK, vy = (H - 1 + 4.9 * RG * fu * fu) / DF, ln = Math.tan((e.lean || 0) * Math.PI / 180) * H, p = e.p || place(e.x);
@@ -13133,7 +13196,7 @@
               shellColor: e.rh ? col(e.rh) : (rise && rise !== 'none' ? col(rise) : [1, 0.8, 0.5]), shellBright: rise === 'none' ? 0 : e.rt ? 0.6 : 1.6, shellSize: (e.R > 100 ? 2.6 : 1.8) * (e.rh ? 1.5 : 1) * (e.rt ? 0.5 : 1) });
             if (rise !== 'none') riser(sh, rise ? col(rise) : [1, 0.72, 0.42], e.R > 200 ? 2.0 : e.R > 100 ? 1.5 : e.R > 45 ? 1.15 : 0.8, (e.rk ? 2.8 : e.R > 200 ? 2.6 : e.R > 100 ? 2.1 : 1.6) * (e.rl || 1), e.rk, e.rt);
             sh.fw = Math.max(0.15, Math.min(6, Math.pow(e.R / 70, 1.5))); sh.isSanjaku = e.R > 300;      // 自動カメラの追う重み（大玉ほど強く）と、正三尺玉の印
-            sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku, L: e.life || 2.6 }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); fn(q.x, q.y, q.z); LAG = 0; puff(q.x, q.y, q.z, e.R, e.sm || e.thin, e.lit); if (e.gw) e.gw.forEach(function (w) { puff(q.x, q.y, q.z, e.R * 1.15, w[1], w[0], w[3], w[2]); }); };
+            sh.burst = function () { var q = shellPosAt(sh, sh.birth + sh.fuse); focusBursts.push({ x: q.x, y: q.y, z: q.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku, L: e.life || 2.6 }); if (focusBursts.length > 400) focusBursts.shift(); LAG = Math.max(0, Math.min(0.12, effT() - bt)); KIDS = []; fn(q.x, q.y, q.z); LAG = 0; var ks = KIDS; KIDS = []; if (ks.length) kidSmoke(q.x, q.y, q.z, ks); if (SJ(e)) bigSmoke(q.x, q.y, q.z, e.R); else puff(q.x, q.y, q.z, e.R, ks.length ? Math.min(0.12, e.sm || e.thin || 1) : e.sm || e.thin, e.lit); if (e.gw) e.gw.forEach(function (w) { puff(q.x, q.y, q.z, e.R * 1.15, w[1], w[0], w[3], w[2]); }); };
             (e.rf || []).forEach(function (f) { at(bt + f[0], function () { var q = shellPosAt(sh, effT()), s9 = []; for (var i = 0; i < 9; i++) { var a = (rnd() - 0.5) * 2.2; s9.push({ d: [Math.sin(a), Math.cos(a), (rnd() - 0.5) * 1.2], v: f[1] * 1.9, k: 1.5, g: 0.10, cs: ['white', f[2]], ch: [0.3], life: f[3] * (0.75 + 0.35 * rnd()), tail: 10, step: 0.05, tfall: 0.6, size: 1.2, bright: 1.2 }); } emit(q.x, q.y, q.z, s9, 0); }); });   // 昇曲導：のぼりの途中で開く小花
           });
         }
@@ -18418,7 +18481,9 @@
       }
       updateHikibis();
       var niaNow = niagaraActive();
-      if (niaNow && !stepShow._niaWas) smokePool.clear();   // 窓の開始時に残っている煙も消し、カーテン周りを無煙にする
+      if (niaNow && !stepShow._niaWas) {   // 窓の開始時に、カーテンにかかる低い煙を消す
+        if (testMode) smokePool.clear(); else { for (var sj = 0; sj < smokePool.cap; sj++) if (smokePool.pos[sj * 3 + 1] - smokePool.size[sj] * 0.8 < 25) smokePool.birth[sj] = -1e7; smokePool.attrs.aBirth.needsUpdate = true; }
+      }
       stepShow._niaWas = niaNow;
       niagaraLineGroup.visible = niaNow && v4NiaAge() > 1.8;   // 上面の光の線はナイアガラの窓の間だけ点灯する（両橋同時）
       niagaraLineGroupOte.visible = niaNow && v4NiaAge() > 1.8; if (niaNow) tintNiagaraLine();
