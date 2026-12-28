@@ -12771,18 +12771,16 @@
             if (q.tail > 2 && !q.bee) { var t9 = Math.max(2, Math.round(q.tail / kt)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; } return true;
           });
         }
-        /* 尾を長く引く花火（冠・柳・菊）が混みあう場面を軽くする（ユーザー要望）：筋の本数と尾の粒を間引き、残した粒を大きくして見た目の量を保つ。
-           冠・柳は両日の全演目でいつも（星の少ない小玉は弱めに）、菊は空の粒が多いときほど強く間引く */
+        /* 尾を長く引く花火（冠・柳・菊）が混みあう場面を軽くする（ユーザー要望）：尾の本数・長さ・寿命は変えず、1本の尾の中の粒だけを減らし、残した粒を大きくして見た目の量を保つ。
+           冠・柳は両日の全演目でいつも（星の少ない小玉は弱めに）、菊は空の粒が多いときほど強く減らす */
+        var LTN = 0.70, LTZ = 1.20, LTH = 1.12;      // 尾の粒の残す割合・尾の粒の大きさ・頭玉の大きさ
         function lighten(stars, ty) {
           var cr = ty === 'kamuro' || ty === 'yanagi'; if (!cr && ty !== 'kiku') return stars;
-          var m9 = 0; stars.forEach(function (q) { if (!q.halo && !q.still && q.tail > 2 && !q.bee) m9++; });
-          var w = (cr ? 1 : Math.max(0, Math.min(1, (LOAD - 6000) / 16000))) * Math.max(0, Math.min(1, (m9 - 24) / 46)); if (w < 0.05) return stars;
-          var kp = 1 - 0.34 * w, tl = 1 - 0.26 * w, hz = 1 + 0.18 * w, tz = 1 + 0.32 * w, ac = rnd();
-          return stars.filter(function (q) {
-            if (q.halo || q.still || !(q.tail > 2) || q.bee) return true;
-            ac += kp; if (ac < 1) return false; ac -= 1;
-            var t9 = Math.max(2, Math.round(q.tail * tl)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; q.hsz = (q.tsz ? q.hsz : 1) * hz; q.tsz = (q.tsz || 1) * tz; return true;
-          });
+          var on = stars.filter(function (q) { return !q.halo && !q.still && q.tail > 2 && !q.bee; });
+          var w = (cr ? 1 : Math.max(0, Math.min(1, (LOAD - 6000) / 16000))) * Math.max(0, Math.min(1, (on.length - 24) / 46)); if (w < 0.05) return stars;
+          var tl = 1 - (1 - LTN) * w, hz = 1 + (LTH - 1) * w, tz = 1 + (LTZ - 1) * w;
+          on.forEach(function (q) { var t9 = Math.max(2, Math.round(q.tail * tl)); q.step = (q.step || 0.05) * q.tail / t9; q.tail = t9; q.hsz = (q.tsz ? q.hsz : 1) * hz; q.tsz = (q.tsz || 1) * tz; });
+          return stars;
         }
         function emit(x, y, z, stars, area) {
           var HL = area && !testMode ? glowUp(stars, area) : [];
