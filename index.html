@@ -1134,7 +1134,7 @@
        明るい頭＋細く消える尾として描く（vStreak = 方向xy／尾の長さpx／頭の半径px） */
     var TRAIL_FRAG = [
       'varying vec3 vColor; varying float vAlpha; varying vec2 vGr;',
-      'varying vec4 vStreak; varying float vHalfS;',
+      'varying vec4 vStreak; varying float vHalfS; varying float vCrisp;',
       'vec3 gh(float x){ vec3 q = fract(vec3(x) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }',
       'void main(){',
       '  vec2 pc = gl_PointCoord * 2.0 - 1.0;',
@@ -1148,7 +1148,7 @@
       '  float headC = vStreak.z * 0.5;',                    // 頭の中心はスプライト中心から尾の半分だけ前方
       '  float headR = vStreak.w;',
       '  if (vStreak.w < 0.0) {',
-      '    float hw = -vStreak.w, u7 = clamp(abs(along) / max(vStreak.z * 0.5 + hw * 0.4, 0.9), 0.0, 1.0), c7 = cos(u7 * 1.5708);',
+      '    float hw0 = -vStreak.w, kz = vCrisp * smoothstep(1.6, 4.5, hw0), hw = mix(hw0, max(1.3, hw0 * 0.44), kz), u7 = clamp(abs(along) / max(vStreak.z * 0.5 + hw * 0.4, 0.9), 0.0, 1.0), c7 = cos(u7 * 1.5708);',
       '    float a7 = c7 * c7 * exp(-pow(across / max(hw * 0.62, 0.62), 2.0));',
       '    float gn = clamp(floor(vStreak.z / (hw * 1.8 + 1.3)) + 1.0, 1.0, 5.0), gL = vStreak.z + hw * 0.6, ga = 0.0;',
       '    if (abs(across) > hw * 2.3 + 1.0) discard;',
@@ -1157,21 +1157,23 @@
       '      ga += exp(-(da * da + dc * dc) / (gr * gr)) * (0.25 + 1.15 * h1 * h1 + 0.35 * (abs(fract(vGr.y * (1.4 + 2.6 * h3) + h2 * 7.0) * 4.0 - 2.0) - 1.0) * h2); }',
       '    a7 = clamp(vGr.x < 0.0 ? a7 * 0.62 : a7 * 0.13 + max(ga, 0.0) * 0.95, 0.0, 1.0) * smoothstep(1.0, 0.86, max(abs(pc.x), abs(pc.y)));',
       '    if (a7 < 0.01) discard;',
-      '    gl_FragColor = vec4(vColor, a7 * vAlpha); return;',
+      '    gl_FragColor = vec4(vColor * (1.0 + 1.9 * kz), a7 * vAlpha); return;',
       '  }',
+      '  float kz = vCrisp * smoothstep(1.6, 4.5, headR), rc = mix(headR, max(1.3, headR * 0.40), kz);',   // 大きな粒ほど芯を絞る
       '  float rel = along - headC;',                        // 頭中心からの距離（尾側が負）
-      '  float tailP = (rel < 0.0) ? exp(rel / max(vStreak.z * 0.36, 1.0)) : exp(-rel / max(headR * 0.9, 0.8));',
-      '  float widthT = headR * mix(0.30, 1.0, clamp(1.0 + rel / max(vStreak.z, 1.0), 0.0, 1.0));',   // 尾ほど細く
+      '  float tailP = (rel < 0.0) ? exp(rel / max(vStreak.z * 0.36, 1.0)) : exp(-rel / max(rc * 0.9, 0.8));',
+      '  float widthT = rc * mix(0.30, 1.0, clamp(1.0 + rel / max(vStreak.z, 1.0), 0.0, 1.0));',   // 尾ほど細く
       '  float acrossP = exp(-pow(across / max(widthT, 0.55), 2.0));',
-      '  float core = exp(-(rel * rel + across * across) / max(headR * headR * 0.85, 0.6));',
+      '  float core = exp(-(rel * rel + across * across) / max(rc * rc * 0.85, 0.6));',
       /* 光のにじみ：頭のまわりに柔らかい淡い光を足し、輪郭の硬い点に見せない */
-      '  float halo = exp(-(rel * rel + across * across) / max(headR * headR * 3.2, 1.2)) * 0.22;',
+      '  float halo = exp(-(rel * rel + across * across) / max(headR * headR * 3.2, 1.2)) * 0.22; if (kz > 0.0) halo = mix(halo, 0.36 * exp(-sqrt(rel * rel + across * across) / max(headR * 0.27, 0.5)), kz);',
       '  float a = clamp(tailP * acrossP * 0.85 + core * 1.15 + halo, 0.0, 1.0);',
       '  a *= mix(1.0, 1.0 - smoothstep(0.55, 1.0, length(pc)), smoothstep(0.8, 2.0, headR));',
       '  if (a < 0.012) discard;',
       /* 燃え尽きに向かう尾は温度が下がって暖色に沈む：頭は元の色、尾の後ろほど橙寄りで暗く */
       '  float tailMix = clamp(-rel / max(vStreak.z, 1.0), 0.0, 1.0);',
       '  vec3 c = mix(vColor, vColor * vec3(1.08, 0.86, 0.66), tailMix * 0.45);',   // 明るさはほぼ保ったまま色味だけ暖色へ
+      '  c *= 1.0 + kz * (0.7 + 2.6 * core);',   // 絞ったぶん芯を明るくして、全体の光の量を保つ
       '  gl_FragColor = vec4(c, a * vAlpha);',
       '}'
     ].join('\n');
@@ -2163,7 +2165,7 @@
       'uniform float uTime; uniform float uPixelFactor; uniform float uReflect;',
       'uniform float uReflBoost; uniform float uReflStretchBase;',
       'uniform float uNiagara;',
-      'uniform float uTailTime; uniform vec2 uViewport; varying vec2 vGr;',
+      'uniform float uTailTime; uniform vec2 uViewport; varying vec2 vGr; varying float vCrisp;',
       'varying vec3 vColor; varying float vAlpha;',
       'varying vec4 vStreak; varying float vHalfS;',
       /* 蜂（はち）の揺動オフセット：二段構えの動きにする。第1段
@@ -2483,7 +2485,7 @@
       '    vec4 cT = projectionMatrix * modelViewMatrix * vec4(posP, 1.0);',
       '    vec2 dPx = (cH.xy / max(cH.w, 0.001) - cT.xy / max(cT.w, 0.001)) * uViewport * 0.5;',
       '    float dLen = length(dPx);',
-      '    lenPx = min(dLen, aFx.z < -0.5 ? 130.0 : 64.0);',
+      '    lenPx = min(dLen, aFx.z < -0.5 ? 130.0 : 64.0); if (aFx.z > -0.5 && aFx.z < -0.1 && uNiagara < 0.5) lenPx = min(lenPx * (1.0 + 0.9 * smoothstep(0.18, 0.75, tcA) * smoothstep(1.6, 4.5, headPx * 0.5)), 64.0);',
       '    if (dLen > 0.75) sDir = dPx / dLen;',
       '  }',
       '  vStreak = vec4(sDir, lenPx, max(headPx * 0.5, 0.75)); if (aFx.z < -0.5) vStreak.w = -vStreak.w; vGr = vec2(aFx.z < -2.5 ? -1.0 : fract(aSeed * 17.3 + aBirth * 7.77) * 50.0, uTime);',
@@ -2491,6 +2493,7 @@
       '  if (aFx.z < -5.0) { vGr.x = -3.0; vColor = srcCol * bright; vAlpha = valid * smoothstep(-0.02, 0.025, t) * pow(max(0.0, 1.0 - age), 1.7); pSize = min(headRaw, 460.0); if (uReflect > 0.5) valid = 0.0; }',
       '  else if (aFx.z < -3.5) { vGr.x = -2.0; vAlpha *= smoothstep(0.10, 0.90, t); pSize = min(pSize, 110.0); if (uReflect > 0.5) valid = 0.0; }',   // にじみは玉が開くにつれて出る（開いた瞬間に重なって白くならないように）
       '  vHalfS = max(pSize * 0.5, 0.001);',
+      '  vCrisp = uNiagara > 0.5 || aFx.z > -0.1 || aFx.z < -0.9 ? 0.0 : max(smoothstep(0.18, 0.75, tcA), smoothstep(0.05, 0.35, age)) * (1.0 - smoothstep(4.0, 5.5, aSize));',   // 0＝開いた直後の柔らかい光、1＝くっきり
       '  gl_PointSize = pSize * valid;',
       '  gl_Position = projectionMatrix * (modelViewMatrix * vec4(posC, 1.0));',
       '  if (valid < 0.5) gl_Position = vec4(0.0, 0.0, -3.0, 1.0);',
@@ -13023,6 +13026,14 @@
           if (cr && e_ && !inPhx()) { if (e_.R >= 90) fewer(on, 4, 4, BGN, BGZ, BGH, 0.88); else fewer(on, 4, 3, SGN, SGZ, SGH, 1); }
           return stars;
         }
+        /* 開いた後も粒が丸くぼけて見える玉（ユーザー要望）：開いた直後だけ柔らかい光にし、開いてからは鮮明に描く。
+           対象は、小さめの玉だけ（No.2 の金の冠、No.6・No.9・No.15 の菊、No.11 の千輪など）。尾の長い大玉の冠（No.9 の終盤など）と、大きな菊（No.15 の60秒前後など）は、
+           良いとされた見た目のまま変えない。8/2 の No.5 までは No.2 の冠だけ。冒頭の「白菊」と、個別に調整済みのフェニックスも変えない */
+        function crispOn(e) {
+          if (!e || !e.R || testMode || inPhx()) return false; var a = 0; for (var i = ACTS.length - 1; i >= 0; i--) if (ACTS[i].start <= T + 0.5) { a = i; break; }
+          var cr = (e.ty === 'kamuro' || e.ty === 'yanagi') && e.R < 105; if (a === 0) return false; if (SHOW_DAY === '0802' && a <= 5) return a === 2 && cr;
+          return cr || e.ty === 'senrin' || e.ty === 'kowari' || (e.ty === 'kiku' && (e.R < 100 || (e.R < 112 && (e.life || 0) >= 3.3)));      // 千輪・小割（No.11 の金・黄緑の千輪など）も対象
+        }
         function emit(x, y, z, stars, area) {
           var HL = area && !testMode ? glowUp(stars, area) : [];
           if (HL.length > 120) HL = HL.filter(function (q, i) { q.size *= 1.24; q.bright *= 1.26; return i % 2 === 0; });      // 星の多い大玉のにじみの粒：半分にして、1個を大きく明るくする（にじみの明るさは同じ、描く量は約3割減）
@@ -13041,7 +13052,7 @@
           if (HL.length && room < 0.5) { stars = stars.concat(HL); total += HL.length; }
           LOAD += total;
           if (It > 0 && area) BR = Math.min(BR, Math.max(1.0, BT * 1.6));
-          var si = 0, ph = 0; FE = 0;
+          var si = 0, ph = 0, CRI = !!area && crispOn(e_); FE = 0;
           sparkPool.spawn(total, function (j) {
             while (si < stars.length && ph > (stars[si].tail || 0)) { si++; ph = 0; }
             var s = stars[Math.min(si, stars.length - 1)], p3 = j * 3, p4 = j * 4;
@@ -13057,7 +13068,7 @@
             var fl0 = cs[0] === 'white' || cs[0] === 'yellow' || cs[0] === 'silver', t1_ = s.ch && s.ch.length ? s.ch[0] : cs.length > 2 ? Math.min(0.75, s.life * 0.24) : (fl0 ? Math.min(0.65, s.life * 0.28) : Math.min(1.25, s.life * 0.42));
             sparkPool.fx[p4] = s.tip && ph === 0 && typeof s.tip !== 'string' ? s.life * 0.7 : cs.length > 1 && !(ph > 0 && s.tcut) ? (s.ab ? Math.max(0.01, t1_ - ph * (s.step || 0.05) * s.ab) : t1_) : 0;      // ab：冠・柳は、筋の根もとまで同時に色が変わる
             sparkPool.fx[p4 + 1] = -(100 + 200 * (s.hk && ph === 0 ? 5 : s.cat && !s.md ? 4 : s.md || 0) + (cs.length > 2 ? Math.max(0.02, (s.ch && s.ch.length > 1 ? s.ch[1] : Math.min(1.9, s.life * 0.55)) - (s.ab ? ph * (s.step || 0.05) * s.ab : 0)) : 90));                       // 明るさは終わり近くまで保ち、最後にすっと消える
-            sparkPool.fx[p4 + 2] = s.halo ? -4 : s.still ? (s.still === 2 ? -3 : -2) : ph > 0 && !s.bee ? -1 : s.bee || 0;
+            sparkPool.fx[p4 + 2] = s.halo ? -4 : s.still ? (s.still === 2 ? -3 : -2) : ph > 0 && !s.bee ? (CRI ? -0.75 : -1) : s.bee || (CRI ? -0.25 : 0);      // -0.25／-0.75：開いた後は鮮明に描く玉の、頭玉／尾の粒
             sparkPool.fx[p4 + 3] = (s.blink && ph === 0) ? -(80 + s.blink) : 0;
             sparkPool.misc[p4] = s.k_; sparkPool.misc[p4 + 1] = s.g_; sparkPool.misc[p4 + 2] = s.tw || 0; sparkPool.misc[p4 + 3] = (s.bright || 1.2) * (s.hb ? ph ? s.tb || 1 : s.hb : 1) * dim * (s.cat ? EX * (ph ? TBR * CT : CH) : ph === 0 ? BR : BT);
             sparkPool.birth[j] = T + bd - LAG; sparkPool.life[j] = Math.max(0.05, ph > 0 && s.tcut ? Math.min(s.life, s.tcut * (0.85 + 0.3 * s.seed)) - bd * 0.3 : s.life - (s.drain ? 0 : bd * 0.85));
