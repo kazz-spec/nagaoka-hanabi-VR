@@ -1218,8 +1218,10 @@
          窓明かりだけが残る不自然な見え方を避ける。残すのは堤防の
          街灯と橋の灯（地物に付いた小さな光点）のみ */
       /* 堤防の街灯（両岸） */
+      var LEVEE_OFF = [[[-1980, -1060], [-603, 87], [685, 1145]], [[-2535, -925], [731, 1421]]];   // 左岸・右岸：街の中へ入り込むので街灯を置かない区間（川に沿った X、m）
       for (side = -1; side <= 1; side += 2) {
         for (x = LX(-5000); x <= LX(7000); x += 46) {   // 延長した川に沿って堤防の天端（中心から388m）に並べる
+          if (LEVEE_OFF[side < 0 ? 0 : 1].some(function (r) { return x > r[0] && x < r[1]; })) continue;   // 堤防から外れる区間
           var sl0 = riverSlope(x), L0 = Math.sqrt(1 + sl0 * sl0);
           var off0 = side * (((side < 0) ? riverHL(x) : riverHR(x)) + 41);   // 法尻から41m（天端の川寄り）
           push(x - off0 * sl0 / L0 + (Math.random() * 4 - 2), 14.6, off0 / L0 + riverCenterZ(x), 1.0, 0.46, 0.66, 3.0);
