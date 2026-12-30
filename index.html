@@ -61,6 +61,7 @@
         transition: opacity 1.2s ease; white-space: nowrap;
       }
       .hint.gone { opacity: 0; }
+      #motionBtn:disabled { opacity: .4; cursor: default; }
       #fsNote, #moNote, #moBack { color: #f3cd72; border-color: rgba(232,179,75,.5); background: rgba(7,11,20,.62); display: block !important; pointer-events: none; }   /* 全画面が解けたときの案内。スマホでも出す */
       #fsNote[hidden], #moNote[hidden], #moBack[hidden] { display: none !important; }
       :is(#fsHelp, #moHelp) { position: fixed; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(3,5,11,.55); }
@@ -16834,7 +16835,7 @@
     function seaVP() { if (seaYw === null) seaAim(); return seaVq; }
     function paraView() {
       if (typeof xrSaved !== 'undefined' && xrSaved) return;
-      var wasL = AUTO_BANK === 'left'; if (!paraBack) paraBack = { bank: AUTO_BANK, spot: camSpot || camLast, chase: camChase }; camChase = false;
+      var wasL = AUTO_BANK === 'left', q9 = QrShow && QrShow.forget(); if (!paraBack) paraBack = { bank: AUTO_BANK, spot: q9 ? q9.spot || q9.last : camSpot || camLast, chase: camChase }; camChase = false;
       VIEWS.para = PARA_VIEW.para; VIEWS.paraTall = PARA_VIEW.paraTall;
       AUTO_BANK = 'right'; var bb = document.getElementById('bankBtn'); if (bb) bb.textContent = '右岸';   // 保存はしない（日付のショーに戻ると元の岸）
       goView(camera.aspect < 0.8 ? 'paraTall' : 'para', wasL);
@@ -16849,7 +16850,7 @@
     var paraBack = null;   // プログラムに入る前の岸と視点
     function paraLeave() {   // プログラムをやめるとき：視点を変えていなければ、入る前の岸と視点に戻す
       var b = paraBack; paraBack = null; if (!b) return;
-      var at = camAnim ? camAnim.p1 : camera.position, near = function (v) { return !autoMode && Math.hypot(at.x - v.pos[0], at.y - v.pos[1], at.z - v.pos[2]) < 15; };
+      var at = (QrShow && QrShow.base && QrShow.base.pos) || (camAnim ? camAnim.p1 : camera.position), near = function (v) { return !autoMode && Math.hypot(at.x - v.pos[0], at.y - v.pos[1], at.z - v.pos[2]) < 15; };
       if (AUTO_BANK !== 'right' || !(near(PARA_VIEW.para) || near(PARA_VIEW.paraTall))) return;
       AUTO_BANK = b.bank; var bb = document.getElementById('bankBtn'); if (bb) bb.textContent = b.bank === 'left' ? '左岸' : '右岸';
       camChase = b.chase; goView(b.spot, b.bank === 'left');
@@ -19893,6 +19894,7 @@ var BW2 = 205, BH2 = 150;
     function followFrom(pos) { var v = camSpot && VIEWS[AUTO_BANK === 'left' ? camSpot + 'L' : camSpot], t = v ? v.tgt : LAUNCH_C; followView = { name: camSpot || 'free', pos: pos.clone(), tgt: new THREE.Vector3(t[0], t[1], t[2]) }; }
     function setChase(on) {      // 自動の入／切。場所は変えない
       if (on && MOTION && MOTION.on) MOTION.off(false);      // 自動を入れたら、モーションは切る
+      if (on && QrShow && QrShow.hold) QrShow.forget();
       var vel = gazeVel; camChase = !!on; gazeReset(); followView = null;
       if (camChase) { panLockPos = null; panPending.yaw = 0; panPending.pitch = 0; if (camSpot !== 'levee') followFrom(camStay || (camAnim ? camAnim.p1 : camera.position)); }
       else { gazeVel = vel; leveeFree = true; if (!camStay && !autoMode && !camAnim) camAim(); }
@@ -19926,10 +19928,10 @@ var BW2 = 205, BH2 = 150;
     function camSuspend() { autoMode = false; followView = null; camStay = null; camSpot = null; camChase = false; camAnim = null; gazeReset(); }
     function camResume(s) {
       camSpot = s.spot; camLast = s.last; camChase = s.chase; followView = s.follow; camStay = s.stay; leveeFree = s.free; gazeReset(); autoMode = s.auto; if (autoMode) autoCamPos = camera.position.clone();
-      if (s.fly && s.spot) goView(s.spot); showViews();
+      if (s.fly && s.spot) goView(s.spot, false, true); showViews();
     }
     function camKeepSave() {      // 日付をまたぐとき
-      var s = paraBack || (typeof xrSaved !== 'undefined' && xrSaved && xrSaved.cam) || { spot: camSpot, last: camLast, chase: camChase };
+      var s = paraBack || (typeof xrSaved !== 'undefined' && xrSaved && xrSaved.cam) || (QrShow && QrShow.base) || { spot: camSpot, last: camLast, chase: camChase };
       try { sessionStorage.setItem('hanabi.camKeep', JSON.stringify({ b: s.bank || AUTO_BANK, s: s.spot || s.last || 'levee', c: s.chase ? 1 : 0 })); } catch (e) {}
     }
     function updateFollow(dt) {
@@ -20254,7 +20256,8 @@ var BW2 = 205, BH2 = 150;
       burstFanArch = wrap(burstFanArch, null, 'burstFanArch'); burstTrailArch = wrap(burstTrailArch, 2, 'burstTrailArch'); burstTrailFanArch = wrap(burstTrailFanArch, null, 'burstTrailFanArch');
       burstRadialFan = wrap(burstRadialFan, null, 'burstRadialFan'); phxGerb = wrap(phxGerb, null, 'phxGerb');
     })();
-    function goView(name, turn) {      // turn：岸の切り替え（時計回りに移る）
+    function goView(name, turn, keep) {      // turn：岸の切り替え（時計回りに移る） keep：QRコードの表示で預けた視点を残す
+      if (!keep && QrShow) QrShow.forget();
       panLockPos = null;
       panPending.yaw = 0; panPending.pitch = 0;   // 視点切替でパンの追いつきは打ち切る
       if (name === 'auto') { camChase = true; name = 'levee'; }
@@ -21296,6 +21299,7 @@ var BW2 = 205, BH2 = 150;
         xrMode = mode;
         renderer.xr.setFramebufferScaleFactor(IS_QUEST2 ? 0.75 : 1.0);
         if (renderer.xr.setFoveation) renderer.xr.setFoveation(IS_QUEST2 ? 1 : 0.5);
+        if (QrShow) QrShow.settle();
         xrSaved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), tgt: controls ? controls.target.clone() : null,
                     cam: camState(), dynq: DYNQ, refl: waterMat.uniforms.uReflAmt.value, fog: scene.fog.density, mode: densityMode };
         camSuspend(); if (controls) controls.enabled = false;
@@ -21483,7 +21487,8 @@ var BW2 = 205, BH2 = 150;
       var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
       function onOri(e) { if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') return; raw = [e.alpha || 0, e.beta, e.gamma]; }
       function turn() { return typeof window.orientation === 'number' ? window.orientation : (window.screen && screen.orientation && screen.orientation.angle) || 0; }
-      function show() { btn.setAttribute('aria-pressed', M.on ? 'true' : 'false'); btn.classList.toggle('active', M.on); }
+      var held = false;      // QRコードの表示中
+      function show() { var a = M.on && !held; btn.setAttribute('aria-pressed', a ? 'true' : 'false'); btn.classList.toggle('active', a); btn.disabled = held; }
       function note(id) { clearTimeout(note9); $m('moNote').hidden = id !== 'moNote'; $m('moBack').hidden = id !== 'moBack'; if (id) note9 = setTimeout(function () { note(null); }, id === 'moNote' ? 5000 : 12000); noteFit(); }
       /* 一時停止中は、同じ場所に「秒数」「写真を撮る」が出る。案内が隠れないよう、その下へずらす */
       function noteFit() {
@@ -21501,7 +21506,7 @@ var BW2 = 205, BH2 = 150;
       }
       function go(chase, quiet) {
         raw = null; have = ready = gog = false; upT = 0; rk = 1; hold = null; window.addEventListener('deviceorientation', onOri);
-        was = chase || camChase; if (camChase) setChase(false); M.on = true; show(); awake(); note(quiet ? null : 'moNote');
+        was = chase || camChase; if (camChase) setChase(false); M.on = true; show(); awake(); note(quiet || held ? null : 'moNote');
         clearTimeout(wait9); wait9 = setTimeout(function () { if (M.on && !raw) { M.off(true); if (!quiet) fail(); } }, 2500);      // 向きが届かない機器
       }
       function start(user, chase) {
@@ -21517,7 +21522,9 @@ var BW2 = 205, BH2 = 150;
         if (!M.on) return; M.on = false; clearTimeout(wait9); window.removeEventListener('deviceorientation', onOri); show(); awake(); note(null); var w = was; was = false; if (back && w && !camChase) setChase(true);
       };
       M.step = function () {
-        var now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - t9) / 1000)); t9 = now; if (!M.on || !controls) return;
+        var now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - t9) / 1000)); t9 = now;
+        var hq = !!(QrShow && QrShow.hold); if (hq !== held) { held = hq; show(); if (held) $m('moNote').hidden = true; } if (!M.on || !controls) return;
+        if (held) { have = ready = gog = false; upT = 0; hold = null; return; }
         if (camChase) setChase(false); if (autoMode && !camAnim) leveeFree = true;      // 花火を追う動きは止める。土手沿いの移動はそのまま
         if (!raw || !controls.enabled) { ready = false; return; }      // 写真を仕上げている間は動かさない
         /* 端末の向き */
@@ -22120,23 +22127,48 @@ var BW2 = 205, BH2 = 150;
         return z > 0 && Math.abs(x) + r < T1 * camera.aspect * 1.02 && Math.abs(y) + r < T1 * 1.02 && r > 0.26 * T1 * Math.min(1, camera.aspect);
       }
       function set(v) { on = v; if (h1) { h1.classList.toggle('qr', v); h1.setAttribute('aria-pressed', v ? 'true' : 'false'); } }
+      /* 表示中の視点：いまの視点を預けて全景へ。消えたら戻す */
+      var saved = null, lastS = null, ret = null;
+      function same(p, t) { var a = controls.target.clone().sub(camera.position).normalize(), b = t.clone().sub(p).normalize(); return camera.position.distanceTo(p) < 1 && a.dot(b) > 0.99999; }
+      function toWide() {
+        if (!controls) return; var n = paraBack && AUTO_BANK !== 'left' ? (camera.aspect < 0.8 ? 'paraTall' : 'para') : 'wide', v = VIEWS[AUTO_BANK === 'left' ? n + 'L' : n];      // オリジナルモードでは、その全景
+        if (!saved) saved = camAnim && camAnim === ret ? lastS : { c: camState(), pos: camera.position.clone(), tgt: controls.target.clone(), lock: panLockPos ? panLockPos.clone() : null };
+        var P = new THREE.Vector3(v.pos[0], v.pos[1], v.pos[2]), Q = new THREE.Vector3(v.tgt[0], v.tgt[1], v.tgt[2]), h = Math.hypot(Q.x - P.x, Q.z - P.z); if (n === 'wide') Q.y = P.y + h * Math.tan(Math.atan2(Q.y - P.y, h) + 0.14);      // 日付のショーの全景は、視線を8度上げて、川と橋の上の空にQRコードを置く
+        var at = !camAnim && same(P, Q); camSuspend(); ret = null;
+        if (at) { camSpot = camLast = 'wide'; panLockPos = null; showViews(); } else { goView(n, false, true); if (camAnim) { camAnim.qr = true; camAnim.t1.copy(Q); camAnim.look.copy(Q); } }
+      }
+      function placeEnd() {      // 全景に着いたときのカメラで、置き場所を決める
+        if (!camAnim) { camera.updateMatrixWorld(); return place(); } var p = camera.position.clone(), q = camera.quaternion.clone(); camera.position.copy(camAnim.p1); camera.lookAt(camAnim.t1); camera.updateMatrixWorld(); var r = place(); camera.position.copy(p); camera.quaternion.copy(q); camera.updateMatrixWorld(); return r;
+      }
+      function back(now) {      // 預けた視点へ戻る（now：移動を見せずにすぐ）
+        var s = saved, c = s && s.c; if (!s || !controls) return; saved = null; lastS = s; ret = null; panPending.yaw = panPending.pitch = 0;
+        if (c.fly && c.spot) { camSuspend(); camLast = c.last; camChase = c.chase; if (now) { camera.position.copy(s.pos); controls.target.copy(s.tgt); } goView(c.spot, false, true); return; }
+        camSuspend(); panLockPos = null; camSpot = c.spot; camLast = c.last; camChase = c.chase && !MOTION.on; camStay = c.stay; followView = c.follow; leveeFree = c.free; showViews();
+        var fin = function () { if (c.auto && camSpot === 'levee') leveeStart(); if (s.lock) panLockPos = s.lock.clone(); };
+        if (now || same(s.pos, s.tgt)) { camera.position.copy(s.pos); controls.target.copy(s.tgt); camera.lookAt(s.tgt); fin(); return; }
+        ret = camAnim = { t: 0, dur: 1.5, p0: camera.position.clone(), p1: s.pos.clone(), t0: controls.target.clone(), t1: s.tgt.clone(), look: s.tgt.clone(), then: fin };
+      }
+      function forget() {      // 自分で視点を選んだとき：預けた視点は捨てる（自動の入／切だけは引き継ぐ）
+        ret = null; if (!saved) return null; var c = saved.c; saved = null; camChase = c.chase && !MOTION.on; return c;
+      }
       function open() {
-        fresh(); if (!sc) build(); camera.updateMatrixWorld(); goal = null; if (k <= 0 || !cur) { cur = place(); k = 0; } mat.uniforms.uOut.value = 0; last = performance.now(); still = 0; flew = !!camAnim; set(true);
+        fresh(); if (!sc) build(); goal = null; toWide(); var pe = placeEnd(); if (k <= 0 || !cur) { cur = pe; k = 0; } else goal = pe; mat.uniforms.uOut.value = 0; last = performance.now(); still = 0; flew = !!camAnim; set(true);
         if (progPanel.classList.contains('open') && viewW() < 700) progToggle(false);      // スマホでは演目リストが重なるので閉じる
         var hi = document.getElementById('hint'); if (hi) hi.classList.add('gone');      // 開いた直後だけ出る操作の説明が重なるので消す
       }
       function toggle() { if (renderer.xr.isPresenting || PHOTO.on) return; if (on) { set(false); if (!playing) togglePlay(); } else { if (playing) togglePlay(); open(); } }
       function update() {
+        if (!on && saved && !PHOTO.on && !renderer.xr.isPresenting && (k <= 0 || mat.uniforms.uOut.value > 0.7 || (!camAnim && same(saved.pos, saved.tgt)))) back();      // 消える演出を見せてから戻る
         if (!on && k <= 0) return; var now = performance.now(), dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
         if (on && (playing || renderer.xr.isPresenting)) set(false); if (on) fresh();
-        if (on) { mat.uniforms.uOut.value = Math.max(0, mat.uniforms.uOut.value - dt / 0.9); k = Math.min(1, k + dt / GATHER); }
+        if (on) { mat.uniforms.uOut.value = Math.max(0, mat.uniforms.uOut.value - dt / 0.9); if (!(camAnim && camAnim.qr && camAnim.t < camAnim.dur * 0.6)) k = Math.min(1, k + dt / GATHER); }      // 全景に着くころに始める
         else { mat.uniforms.uOut.value = Math.min(1, mat.uniforms.uOut.value + dt / SCATTER); if (mat.uniforms.uOut.value >= 1) { k = 0; mat.uniforms.uOut.value = 0; cur = goal = null; return; } }
         mat.uniforms.uP.value = k; mat.uniforms.uT.value = now / 1000; pan.material.uniforms.uA.value = 0.93 * Math.max(0, Math.min(1, (k - 0.55) / 0.3)) * Math.max(0, 1 - mat.uniforms.uOut.value * 3.2);
         camera.updateMatrixWorld();
         if (on && !PHOTO.on) {      // 画面の大きさが変わった・カメラが別の所へ移ったとき
           var key = viewW() + ',' + viewH() + ',' + stereoMode, mv = lp.distanceToSquared(camera.position) > 0.01 || Math.abs(lq.dot(camera.quaternion)) < (MOTION.on ? 0.99996 : 0.9999995); if (key !== lw) { if (lw && k > 0.05) goal = place(); lw = key; }
           still = mv ? 0 : still + dt; if (mv) { lp.copy(camera.position); lq.copy(camera.quaternion); } if (camAnim) flew = true; if (still > 0.35 && !goal && (flew || !seen())) { goal = place(); flew = false; }      // flew＝場所のボタンでカメラが移った
-          if (goal) { var c = 1 - Math.exp(-dt * 5); cur.p.lerp(goal.p, c); cur.s += (goal.s - cur.s) * c; if (cur.p.distanceTo(goal.p) < 0.5 && Math.abs(cur.s - goal.s) < 0.3) { cur = goal; goal = null; } if (mv && goal) goal = place(); }
+          var fly = camAnim && camAnim.qr; if (goal) { var c = 1 - Math.exp(-dt * 5); cur.p.lerp(goal.p, c); cur.s += (goal.s - cur.s) * c; if (cur.p.distanceTo(goal.p) < 0.5 && Math.abs(cur.s - goal.s) < 0.3) { cur = goal; goal = null; } if (mv && goal && !fly) goal = place(); }
         }
         grp.position.copy(cur.p); grp.quaternion.copy(camera.quaternion); grp.scale.setScalar(cur.s); grp.updateMatrixWorld(true);
       }
@@ -22147,7 +22179,7 @@ var BW2 = 205, BH2 = 150;
         h1.addEventListener('click', function () { toggle(); h1.blur(); });
         h1.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
       }
-      return { mat: function () { return mat; }, get url() { return SITE + '#' + (tag9 || tag()); }, make: make, rows: function () { return R; }, toggle: toggle, update: update, draw: draw, get on() { return on; }, get k() { return k; }, get place() { return cur; } };
+      return { mat: function () { return mat; }, get url() { return SITE + '#' + (tag9 || tag()); }, make: make, rows: function () { return R; }, toggle: toggle, update: update, draw: draw, forget: forget, settle: function () { back(true); }, get hold() { return on || !!saved; }, get base() { return saved ? { spot: saved.c.spot, last: saved.c.last, chase: saved.c.chase, pos: saved.pos } : null; }, get on() { return on; }, get k() { return k; }, get place() { return cur; } };
     })();
 
     function animate() {
