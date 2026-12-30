@@ -61,15 +61,18 @@
         transition: opacity 1.2s ease; white-space: nowrap;
       }
       .hint.gone { opacity: 0; }
-      #fsNote { color: #f3cd72; border-color: rgba(232,179,75,.5); background: rgba(7,11,20,.62); display: block !important; pointer-events: none; }   /* 全画面が解けたときの案内。スマホでも出す */
-      #fsNote[hidden] { display: none !important; }
-      #fsHelp { position: fixed; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(3,5,11,.55); }
-      #fsHelp[hidden] { display: none; }
-      #fsHelp .fs-card { box-sizing: border-box; width: min(400px, 100%); max-height: calc(100dvh - 36px); overflow-y: auto; padding: 18px 20px 16px; border-radius: 14px; background: rgba(9,14,25,.96); border: 1px solid rgba(232,179,75,.5); color: #e4ebf8; font-size: 14px; line-height: 1.75; letter-spacing: .03em; }
-      #fsHelp h2 { margin: 0 0 8px; font-size: 15.5px; font-weight: 600; color: #f3cd72; letter-spacing: .06em; }
-      #fsHelp p { margin: 0 0 8px; } #fsHelp ol { margin: 0 0 10px; padding-left: 1.5em; } #fsHelp li { margin: 3px 0; }
-      #fsHelp .btn { display: block; margin: 12px 0 0 auto; }
-      @media (max-height: 460px) { #fsHelp .fs-card { width: min(620px, 100%); padding: 12px 18px 10px; font-size: 12.5px; line-height: 1.5; } #fsHelp h2 { margin-bottom: 4px; } #fsHelp p { margin-bottom: 4px; } #fsHelp ol { margin-bottom: 4px; } #fsHelp li { margin: 1px 0; } #fsHelp .btn { margin-top: 4px; } }
+      #fsNote, #moNote, #moBack { color: #f3cd72; border-color: rgba(232,179,75,.5); background: rgba(7,11,20,.62); display: block !important; pointer-events: none; }   /* 全画面が解けたときの案内。スマホでも出す */
+      #fsNote[hidden], #moNote[hidden], #moBack[hidden] { display: none !important; }
+      :is(#fsHelp, #moHelp) { position: fixed; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(3,5,11,.55); }
+      :is(#fsHelp, #moHelp)[hidden] { display: none; }
+      :is(#fsHelp, #moHelp) .fs-card { box-sizing: border-box; width: min(400px, 100%); max-height: calc(100dvh - 36px); overflow-y: auto; padding: 18px 20px 16px; border-radius: 14px; background: rgba(9,14,25,.96); border: 1px solid rgba(232,179,75,.5); color: #e4ebf8; font-size: 14px; line-height: 1.75; letter-spacing: .03em; }
+      :is(#fsHelp, #moHelp) h2 { margin: 0 0 8px; font-size: 15.5px; font-weight: 600; color: #f3cd72; letter-spacing: .06em; }
+      :is(#fsHelp, #moHelp) p { margin: 0 0 8px; } :is(#fsHelp, #moHelp) ol { margin: 0 0 10px; padding-left: 1.5em; } :is(#fsHelp, #moHelp) li { margin: 3px 0; }
+      :is(#fsHelp, #moHelp) .btn { display: block; margin: 12px 0 0 auto; }
+      @media (max-height: 460px) { :is(#fsHelp, #moHelp) .fs-card { width: min(620px, 100%); padding: 12px 18px 10px; font-size: 12.5px; line-height: 1.5; } :is(#fsHelp, #moHelp) h2 { margin-bottom: 4px; } :is(#fsHelp, #moHelp) p { margin-bottom: 4px; } :is(#fsHelp, #moHelp) ol { margin-bottom: 4px; } :is(#fsHelp, #moHelp) li { margin: 1px 0; } :is(#fsHelp, #moHelp) .btn { margin-top: 4px; } }
+      @media (max-width: 640px) { body.has-mo .controls .btn:not(.icon) { padding-left: 10.5px; padding-right: 10.5px; letter-spacing: .06em; } }      /* スマホの縦：「モーション」が増えても段を増やさないよう、ボタンの左右を少し詰める */
+      @media (max-width: 389px) { body.has-mo .controls .btn:not(.icon) { padding-left: 8.5px; padding-right: 8.5px; letter-spacing: .03em; } }
+      @media (max-width: 640px) { html:lang(en) body.has-mo .controls .btn:not(.icon) { padding-left: 7.5px; padding-right: 7.5px; letter-spacing: 0; } }
       @media (max-width: 640px) { #fullBtn { order: 1; } #dayBtn, #stereoBtn, #restartBtn, #playBtn { order: 2; } }   /* スマホの縦：「全画面」は上の段に置き、段を増やさない */
       @media (max-width: 640px) { .hint { display: none; } }
 
@@ -401,7 +404,7 @@
 
     <div class="hud hud-top">
       <div class="title-block">
-        <h1 class="serif" role="button" tabindex="0" aria-pressed="false" title="押すと一時停止して、上空にこのページのQRコードを表示します。もう一度押すと消えて再開します">VR長岡大花火大会2026</h1>
+        <h1 class="serif" role="button" tabindex="0" aria-pressed="false" title="押すと一時停止して、上空にいまの演目・曲のQRコードを表示します。もう一度押すと消えて再開します">VR長岡大花火大会2026</h1>
         <div class="lang-row" role="group" aria-label="Language">
           <button class="lang-btn on" id="langJa" type="button">JAPANESE</button>
           <button class="lang-btn" id="langEn" type="button">ENGLISH</button>
@@ -420,6 +423,8 @@
         </div>
         <div class="hint" id="hint">ドラッグで回転 ／ Shift+ドラッグで視線パン ／ ホイール・ピンチで拡大縮小 ／ 音声ONで3D立体音響</div>
         <div class="hint" id="fsNote" hidden>画面に触れると全画面に戻ります</div>
+        <div class="hint" id="moNote" hidden>端末を動かすと、向けた方向が見えます</div>
+        <div class="hint" id="moBack" hidden>画面に触れるとモーションに戻ります</div>
       </div>
     </div>
 
@@ -440,6 +445,7 @@
           <button class="btn" data-view="bridge">長生橋</button>
           <button class="btn" data-view="ote">大手大橋</button>
           <button class="btn active" data-view="auto" title="いまの場所から、打ち上げ花火を自動で追います（入／切）">自動</button>
+          <button class="btn" id="motionBtn" hidden aria-pressed="false" title="端末の向きに合わせて、カメラの向きを変えます（入／切）">モーション</button>
           <button class="btn" id="bankBtn" aria-label="眺める岸（右岸／左岸）の切り替え">右岸</button>
         </div>
         <div class="btn-row">
@@ -472,6 +478,15 @@
         </div>
         <p id="fsHelpO">このブラウザでは、ボタンで全画面にできませんでした。Windows では F11 キーでも全画面になります。</p>
         <button class="btn" id="fsHelpX" type="button">閉じる</button>
+      </div>
+    </div>
+
+    <div id="moHelp" role="dialog" aria-modal="true" aria-labelledby="moHelpT" hidden>
+      <div class="fs-card">
+        <h2 id="moHelpT">モーションを使うには</h2>
+        <p id="moHelpI">向きのセンサーの利用が許可されていません。Safari をいったん終了して開き直し、もう一度「モーション」を押して、確認の画面で「許可」を選んでください。</p>
+        <p id="moHelpO">この端末やブラウザでは、向きのセンサーを使えませんでした。Android の Chrome では、「設定」→「サイトの設定」→「モーション センサー」が許可になっているか確かめてください。</p>
+        <button class="btn" id="moHelpX" type="button">閉じる</button>
       </div>
     </div>
 
@@ -1611,14 +1626,14 @@
     var LANDMARKS = [{"x":-215.6,"z":1445.0,"h":69.1,"f":[[-12.2,-7.1],[-2.8,-18.3],[7.4,-20.0],[27.9,0.1],[7.1,25.0],[-13.7,7.3],[-14.6,0.6]],"r":0.45},{"x":13.9,"z":1350.4,"h":54.9,"f":[[-27.6,11.3],[-5.9,-13.4],[6.6,-9.3],[12.3,0.2],[1.6,15.8],[-15.9,21.2]],"r":0.3},{"x":75.8,"z":1318.0,"h":48.9,"f":[[-14.5,4.9],[-2.4,-11.7],[0.7,-12.5],[12.5,-5.1],[13.0,-2.9],[-3.6,17.8],[-14.4,10.0]],"r":0.45},{"x":95.8,"z":1435.3,"h":47.7,"f":[[-30.1,11.7],[12.1,-37.4],[28.2,-23.6],[-11.8,36.7],[-30.8,20.4]],"r":0.45},{"x":-174.3,"z":1556.4,"h":47.2,"f":[[-20.9,5.8],[-6.0,-13.9],[19.8,6.3],[5.2,25.6]],"r":0.3},{"x":-258.7,"z":1471.7,"h":45.2,"f":[[-30.9,12.3],[-8.1,-19.8],[7.5,-24.8],[38.6,0.4],[5.1,41.5]],"r":0.3},{"x":243.6,"z":1508.4,"h":43,"f":[[-15.0,1.1],[7.5,-20.9],[22.3,-6.5],[-1.6,25.4],[-11.1,17.1]],"r":0.45},{"x":373.4,"z":1583.9,"h":42.6,"f":[[-15.7,6.2],[2.3,-14.6],[5.6,-14.3],[14.0,-7.0],[-6.7,16.4]],"r":0.45},{"x":198.8,"z":1339.7,"h":42.5,"f":[[-14.5,15.1],[-2.6,-7.4],[6.8,-18.6],[17.5,-9.6],[-9.8,21.3]],"r":0.45},{"x":100.8,"z":1315.6,"h":41.9,"f":[[-5.0,0.5],[-0.4,-5.0],[5.0,-0.5],[0.4,5.0]],"r":0.45},{"x":419.0,"z":1745.1,"h":41.8,"f":[[-16.8,-0.2],[-4.8,-15.2],[6.8,-5.3],[12.9,5.0],[6.6,12.9],[-8.2,7.4]],"r":0.45},{"x":59.2,"z":1594.1,"h":23,"f":[[-49.0,-6.5],[-23.6,-39.5],[-16.0,-40.3],[37.2,3.8],[40.6,11.0],[22.5,32.9],[-30.5,7.6]],"r":0.3},{"x":-532.4,"z":1944.0,"h":56.5,"f":[[-52.4,-35.1],[-40.3,-49.1],[-25.4,-51.2],[73.2,20.8],[60.4,38.6],[37.9,57.1],[0.8,30.5],[-54.0,-15.2],[-54.8,-27.5]],"r":0.55},{"x":-246.7,"z":1729.4,"h":50,"f":[[-42.9,8.1],[-15.9,-26.7],[14.6,-23.9],[29.1,-11.6],[33.5,-2.6],[-4.1,41.3]],"r":0.3},{"x":157.8,"z":1977.1,"h":49.8,"f":[[-24.1,15.7],[-9.2,-11.5],[3.5,-13.5],[11.9,-5.6],[11.1,5.6],[-5.7,22.9],[-15.1,24.1]],"r":0.3},{"x":-443.2,"z":1900.4,"h":49,"f":[[-62.0,-3.4],[-27.0,-50.2],[-23.1,-51.1],[48.3,4.8],[43.7,15.0],[16.1,49.3],[12.4,50.8],[3.3,49.8],[-61.6,-0.0]],"r":0.3},{"x":-337.6,"z":1941.4,"h":48.3,"f":[[-18.6,1.5],[-6.1,-11.1],[8.8,-8.5],[20.1,1.9],[15.3,7.3],[-9.6,9.8]],"r":0.45},{"x":-199.3,"z":2057.0,"h":46.3,"f":[[-14.7,4.2],[0.1,-15.0],[16.9,-2.2],[2.1,17.1]],"r":0.3},{"x":359.1,"z":1995.8,"h":45.8,"f":[[-20.5,8.1],[-10.0,-12.5],[5.2,-31.9],[19.6,-20.7],[10.1,15.3],[-6.3,19.2]],"r":0.45},{"x":-85.7,"z":2116.3,"h":41.1,"f":[[-26.3,0.1],[-17.5,-11.9],[4.2,-20.3],[19.6,-10.4],[16.0,4.1],[7.3,15.9],[0.6,18.9],[-13.6,11.7]],"r":0.3},{"x":-186.0,"z":1852.1,"h":40.7,"f":[[-9.4,-5.8],[-5.9,-10.2],[12.4,4.8],[5.0,13.9],[-8.6,2.7]],"r":0.3},{"x":-544.2,"z":1570.6,"h":52.3,"f":[[-11.3,-1.7],[-2.0,-14.6],[2.7,-13.6],[16.6,-2.0],[-4.2,23.4],[-15.6,16.9]],"r":0.55},{"x":-428.2,"z":1397.9,"h":49.2,"f":[[-14.3,0.8],[1.2,-16.0],[11.2,-7.0],[8.9,0.7],[-1.6,12.2]],"r":0.45},{"x":-512.7,"z":1314.5,"h":48.3,"f":[[-14.7,-6.5],[-4.4,-13.3],[13.5,-7.6],[17.9,-0.9],[17.6,5.7],[-1.3,18.1],[-15.4,-3.2]],"r":0.45},{"x":-389.3,"z":1174.3,"h":44.9,"f":[[-26.1,5.4],[11.7,-18.1],[14.8,-17.1],[18.8,-10.7],[19.1,-6.5],[11.3,4.9],[-4.9,14.4],[-19.9,17.0],[-26.9,8.0]],"r":0.45},{"x":-1129.7,"z":1346.7,"h":44.3,"f":[[-15.0,-1.3],[-11.7,-8.1],[-4.1,-12.9],[2.5,-13.4],[10.6,-1.6],[10.0,9.4],[7.0,11.2],[-5.9,10.4]],"r":0.45},{"x":-923.2,"z":1106.8,"h":40.8,"f":[[-4.1,-23.6],[12.7,-18.1],[5.5,12.6],[-13.9,6.2]],"r":0.45},{"x":-481.3,"z":1477.7,"h":40.2,"f":[[-29.8,0.8],[-18.0,-12.8],[-5.2,-21.7],[42.5,21.4],[21.1,45.1]],"r":0.55},{"x":-436.8,"z":1558.0,"h":21.3,"f":[[-100.3,-34.5],[-67.1,-75.1],[25.7,-51.7],[56.3,-25.9],[68.4,-9.0],[64.9,46.4],[57.7,55.1],[11.5,72.9],[-14.1,51.6],[-98.7,-29.5]],"r":0.3},{"x":-70.0,"z":1230.4,"h":50.3,"f":[[-21.8,-0.7],[-0.6,-25.8],[28.9,-1.1],[7.7,24.1]],"r":0.45},{"x":-798.3,"z":2014.6,"h":50,"f":[[-34.3,-8.4],[-15.8,-33.2],[24.4,-5.0],[24.8,-2.6],[6.7,21.5],[4.2,21.8]],"r":0.3},{"x":-851.3,"z":2070.2,"h":44.8,"f":[[-25.0,14.4],[-11.1,-10.4],[2.4,-23.0],[17.5,-14.4],[19.8,-8.9],[16.5,-3.4],[-8.2,23.8]],"r":0.3},{"x":-851.2,"z":2092.2,"h":44.5,"f":[[-6.2,3.1],[1.2,-9.5],[6.6,-6.3],[-0.8,6.3]],"r":0.45},{"x":-927.5,"z":2036.5,"h":43.6,"f":[[-19.4,9.2],[10.0,-29.1],[31.6,-11.9],[24.8,-3.3],[3.6,14.6],[-7.6,19.1]],"r":0.45},{"x":-64.4,"z":2365.2,"h":45.3,"f":[[-19.0,11.1],[5.0,-22.6],[16.7,-14.8],[17.5,-6.7],[-0.1,18.3],[-8.8,18.9]],"r":0.45},{"x":80.6,"z":2279.0,"h":44.3,"f":[[-17.0,5.3],[-2.8,-14.1],[10.1,-5.9],[10.3,4.0],[3.8,10.9],[-4.9,14.2]],"r":0.45},{"x":-85.4,"z":2410.9,"h":43.2,"f":[[-9.9,-20.9],[4.2,-20.8],[10.3,-13.3],[9.0,9.7],[0.5,16.7],[-10.7,14.4]],"r":0.45},{"x":-490.7,"z":1608.0,"h":43.1,"f":[[-16.0,9.8],[5.4,-14.7],[12.6,-8.4],[-8.7,16.1]],"r":0.55},{"x":495.4,"z":2052.6,"h":42.6,"f":[[-19.4,7.1],[2.2,-16.8],[12.6,-8.8],[11.5,1.0],[-0.4,14.1],[-9.0,16.6]],"r":0.3},{"x":1681.6,"z":3177.5,"h":41.4,"f":[[-5.3,2.7],[0.6,-5.9],[5.2,-2.6],[-0.5,5.9]],"r":0.45},{"x":-1320.5,"z":159.2,"h":33.1,"f":[[-29.1,9.7],[-4.2,-33.1],[40.4,-11.8],[19.3,32.7]],"r":0.3},{"x":-3959.4,"z":1244.4,"h":29.9,"f":[[-72.5,28.2],[-6.7,-51.6],[46.8,-60.6],[81.1,-32.3],[-6.7,74.1],[-50.5,46.3]],"r":0.3},{"x":1446.7,"z":-1234.8,"h":22.9,"f":[[-43.8,5.9],[30.0,-46.0],[39.5,-32.4],[27.9,10.8],[10.5,23.1],[-37.7,14.4]],"r":0.3},{"x":-1555.7,"z":966.2,"h":20.1,"f":[[-36.4,-12.4],[-17.0,-29.7],[29.0,17.8],[11.3,36.9]],"r":0.3},{"x":1122.9,"z":1627.6,"h":20,"f":[[-17.4,-11.5],[13.6,-19.5],[19.4,16.4],[-12.1,21.5]],"r":0.3}];   // 長岡駅と長岡赤十字病院は、下の buildEkiNisseki で実際の形に作る
     var bldgMat = new THREE.ShaderMaterial({
       fog: true,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uGlow: { value: 1.0 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uGlow: { value: 1.0 }, uAmb: { value: 0.12 } }]),
       extensions: { derivatives: true },
       vertexShader: [
-        'attribute vec2 aUV; attribute vec3 aInfo; attribute float aKind;',
-        'varying vec2 vUV; varying vec3 vInfo; varying float vKind;',
+        'attribute vec2 aUV; attribute vec3 aInfo; attribute float aKind; attribute vec3 aWall;',
+        'varying vec2 vUV; varying vec3 vInfo; varying float vKind; varying vec3 vWall;',
         '#include <fog_pars_vertex>',
         'void main(){',
-        '  vUV = aUV; vInfo = aInfo; vKind = aKind;',
+        '  vUV = aUV; vInfo = aInfo; vKind = aKind; vWall = aWall;',
         '  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);',
         '  gl_Position = projectionMatrix * mvPosition;',
         '  #include <fog_vertex>',
@@ -1626,7 +1641,7 @@
       ].join('\n'),
       fragmentShader: [
         'uniform float uGlow;',
-        'varying vec2 vUV; varying vec3 vInfo; varying float vKind;',   // vInfo: x=建物の乱数 y=高さ z=点灯率（屋根面は z<0）
+        'varying vec2 vUV; varying vec3 vInfo; varying float vKind; varying vec3 vWall; uniform float uAmb;',   // vInfo: x=建物の乱数 y=高さ z=点灯率（屋根面は z<0）
         'float sd9(){ return floor(vInfo.x * 1000.0 + 0.25) / 1000.0; }',
         '#include <fog_pars_fragment>',
         'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
@@ -1636,33 +1651,97 @@
         '  return (floor(q) * d + clamp(fract(q) - a, 0.0, d) - floor(p) * d - clamp(fract(p) - a, 0.0, d)) / w;',
         '}',
         'float ln(float y, float c, float h, float w){ return clamp((abs(y - c) - h) / max(w, 1e-4) + 0.5, 0.0, 1.0); }',   // 横桟（c の位置に太さ 2h の暗い線）
+        'float ln2(float y, float c, float h, float w){ return 1.0 - ln(y, c, h, w); }',
+        'float jt(float x, float d, float t, float w){ return cv(x / d, 0.0, t / d, w / d); }',   // d ごとに太さ t の目地
+        'float vn(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h21(vec2(i, 7.0)), h21(vec2(i + 1.0, 7.0)), f); }',
+        'float pv(vec2 c, float w){ return mix(h21(c), 0.5, smoothstep(0.3, 0.9, w)) - 0.5; }',   // 板1枚ごとの色むら（遠くでは平均）
+        /* 昼の色（写真の見た目） */
+        'vec3 wallCol(vec2 p, vec2 w, float m){',
+        '  float u = p.x, h = p.y; vec3 c;',
+        '  float st = (vn(u * 1.9) - 0.5) * (1.0 - smoothstep(0.3, 0.8, w.x));',   // 雨だれのような縦のむら
+        '  if (m < 1.5) {',   // 駅の大手口側
+        '    if (u < 70.0 || u > 258.0) {',   // 白い板の壁
+        '      c = vec3(0.66, 0.66, 0.65) * (1.0 + 0.10 * pv(floor(vec2(u / 0.9, h / 3.0)), w.x / 0.9) + 0.10 * st);',
+        '      c *= 1.0 - 0.34 * jt(u, 0.9, 0.08, w.x); c *= 1.0 - 0.40 * jt(h, 3.0, 0.10, w.y);',
+        '    } else if (u < 120.4) {',   // ガラス面の黒い枠・上の看板・下のえんじ色の壁
+        '      float b = floor((u - 70.0) / 4.2); c = vec3(0.13, 0.105, 0.11);',
+        '      if (h > 24.9) { c = (b < 2.0 || b > 9.0) ? vec3(0.32, 0.17, 0.20) : ((b > 4.0 && b < 8.0) ? vec3(0.10, 0.13, 0.19) : vec3(0.60, 0.56, 0.52)); c *= 1.0 - 0.5 * jt(u - 69.9, 4.2, 0.16, w.x); }',
+        '      else if (h < 10.9) { c = vec3(0.33, 0.17, 0.19); c *= 1.0 - 0.25 * jt(u, 1.05, 0.05, w.x); c = mix(c, vec3(0.50, 0.46, 0.46), step(9.6, h) * step(h, 10.3)); }',
+        '    } else if (u < 132.5) {',   // 石張りの灰色の壁：板の目地と、南へ下がる斜めの筋
+        '      vec2 q = vec2(u / 1.5, h / 0.9); q.x += 0.5 * mod(floor(q.y), 2.0);',
+        '      c = vec3(0.40, 0.42, 0.45) * (1.0 + 0.32 * pv(floor(q), max(w.x / 1.5, w.y / 0.9)) + 0.25 * st);',
+        '      c *= 1.0 - 0.35 * jt(h, 0.9, 0.05, w.y); float g = h - 0.26 * (u - 120.4), wg = w.y + 0.26 * w.x;',
+        '      c *= 1.0 - 0.82 * jt(g, 3.3, 0.26, wg); c *= 1.0 + 0.45 * jt(g + 0.2, 3.3, 0.18, wg);',
+        '    } else {',   // えんじ色の板の壁
+        '      float x = u - 132.5;',
+        '      if (h > 25.1) c = vec3(0.31, 0.16, 0.19) * (1.0 + 0.5 * st);',
+        '      else if (h > 13.9) c = vec3(0.40, 0.14, 0.18) * (1.0 + 0.25 * st);',
+        '      else if (h > 11.2) c = vec3(0.52, 0.12, 0.17) * (1.0 + 0.35 * pv(vec2(floor(x / 0.69), 2.0), w.x / 0.69)) * (1.0 - 0.45 * jt(x, 0.69, 0.05, w.x));',
+        '      else c = vec3(0.42, 0.15, 0.19);',
+        '      c *= 1.0 - 0.55 * jt(x + 0.12, 4.15, 0.24, w.x) * step(8.1, h);',   // 間ごとの柱型のすき間
+        '      c *= 1.0 - 0.5 * ln2(h, 15.45, 0.06, w.y) - 0.5 * ln2(h, 13.9, 0.05, w.y);',
+        '    }',
+        '    if (u > 104.0 && u < 258.0 && h < 8.1) c = h > 6.6 ? vec3(0.40, 0.37, 0.39) * (1.0 - 0.3 * jt(u, 2.1, 0.06, w.x)) : (h21(vec2(floor(u / 4.15), 5.0)) < 0.5 ? vec3(0.60, 0.54, 0.45) : vec3(0.36, 0.21, 0.15));',   // 庇と、その下の1階
+        '    return c;',
+        '  }',
+        '  if (m < 2.5) {',   // 駅の東口側：紺色の金属板、下は白い壁
+        '    if (h > 13.8) { c = vec3(0.13, 0.15, 0.27) * (1.0 + 0.25 * st + 0.3 * pv(vec2(floor(u / 0.6), floor(h / 4.0)), w.x / 0.6)); c *= 1.0 - 0.35 * jt(u, 0.6, 0.06, w.x); c *= 1.0 - 0.4 * jt(h - 13.8, 4.0, 0.10, w.y); return mix(c, vec3(0.62), step(26.75, h)); }',
+        '    c = h > 4.6 ? vec3(0.64, 0.64, 0.62) * (1.0 + 0.15 * st) : vec3(0.26, 0.25, 0.25);',
+        '    return c * (1.0 - 0.3 * jt(u, 4.2, 0.10, w.x)) * (1.0 - 0.45 * ln2(h, 13.4, 0.12, w.y));',
+        '  }',
+        '  if (m < 3.5) {',   // 駅の南北の端：線路の通る開口と白い柱
+        '    if (h > 25.3) return vec3(0.64);',
+        '    if (u > 2.0 && u < 33.0 && h > 13.0) return mix(vec3(0.035, 0.035, 0.05), vec3(0.62), jt(u - 1.7, 7.6, 0.55, w.x));',
+        '    return (h < 13.0 ? vec3(0.44, 0.42, 0.40) : vec3(0.13, 0.15, 0.27)) * (1.0 - 0.35 * jt(u, 0.9, 0.06, w.x));',
+        '  }',
+        '  if (m < 4.5) return vec3(0.58, 0.54, 0.48) * (1.0 - 0.28 * jt(h, 1.0, 0.05, w.y)) * (1.0 - 0.22 * jt(u, 1.0, 0.05, w.x));',   // 南西の低い棟：ベージュのタイル
+        '  if (m < 5.5) {',   // 日赤：白いタイル（細かい目地と、階ごとの目地）
+        '    c = vec3(0.80, 0.79, 0.81) * (1.0 + 0.07 * pv(floor(vec2(u / 1.2, h / 1.0)), w.x) + 0.10 * st);',
+        '    c *= 1.0 - 0.10 * jt(h, 0.33, 0.04, w.y) - 0.08 * jt(u, 0.6, 0.04, w.x); return c * (1.0 - 0.28 * jt(h - 10.4, 4.0, 0.08, w.y));',
+        '  }',
+        '  if (m < 6.5) {',   // 日赤の低層部：れんが色のタイルに、横の細い帯
+        '    vec2 q = vec2(u / 0.45, h / 0.15); q.x += 0.5 * mod(floor(q.y), 2.0);',
+        '    c = vec3(0.235, 0.165, 0.165) * (1.0 + 0.45 * pv(floor(q), max(w.x / 0.45, w.y / 0.15)));',
+        '    c = mix(c, vec3(0.36, 0.31, 0.31), jt(h, 0.9, 0.10, w.y)); return mix(c, vec3(0.60, 0.59, 0.60), step(9.45, h));',
+        '  }',
+        '  return vec3(0.80, 0.79, 0.81) * (1.0 - 0.20 * jt(u, 2.0, 0.08, w.x) - 0.25 * jt(h - 49.3, 2.0, 0.08, w.y));',   // 日赤の円筒部・塔屋
+        '}',
+        /* 夜の明るさ：空の明かり（uAmb＝宵は少し明るく、真夜中は暗い）と、足もとの街灯の照り返し */
+        'vec3 wallLit(vec3 c, float h){ return c * vInfo.y * (vec3(0.84, 0.92, 1.08) * uAmb + vec3(1.0, 0.90, 0.76) * 0.24 * exp(-max(h, 0.0) / 6.0)); }',
         /* 駅・日赤の壁と窓。vUV は「何間目・何階目」の単位。vInfo: x=乱数 y=壁の明るさ z=点灯率 */
         'vec3 special(){',
-        '  vec3 wall = vec3(0.86, 0.93, 1.05) * vInfo.y;',
-        '  vec2 w = fwidth(vUV), c = floor(vUV); float k = vKind, far = smoothstep(0.35, 1.0, max(w.x, w.y));',
+        '  vec2 w = fwidth(vUV), wm = fwidth(vWall.xy), c = floor(vUV); float k = vKind, mt = floor(vWall.z + 0.5), far = smoothstep(0.35, 1.0, max(w.x, w.y));',
+        '  vec3 wall = mt > 0.5 ? wallLit(wallCol(vWall.xy, wm, mt), vWall.y) : vec3(0.86, 0.93, 1.05) * vInfo.y;',
         '  if (k > 6.5) return wall;',
         '  if (k > 5.5) return vec3(1.0, 0.07, 0.05);',   // 赤十字
         '  if (k < 2.5) {',   // 1=長岡駅の縦長の窓（1間に縦4列、上下に低い段・中に高い段が2つ） 2=長岡駅のガラス面（3列×6段）
-        '    bool g = k > 1.5; float n = g ? 3.0 : 4.0, m = g ? 6.0 : 1.0;',
-        '    float a = cv(vUV.x, 0.07, 0.93, w.x) * cv(vUV.x * n * (1.0 / 0.86) - 0.0814 * n, 0.06, 0.94, w.x * n);',
+        '    bool g = k > 1.5; float n = g ? 2.0 : ((mt < 1.5 && vWall.x > 132.0 && vWall.x < 258.0) ? 3.0 : 4.0), m = g ? 8.0 : 1.0;',
+        '    float o = cv(vUV.x, 0.07, 0.93, w.x), a = cv((vUV.x - c.x - 0.07) / 0.86 * n, 0.04, 0.96, w.x / 0.86 * n);',
         '    float b = g ? cv(vUV.y * m, 0.05, 0.95, w.y * m) : ln(vUV.y, 0.17, 0.012, w.y) * ln(vUV.y, 0.51, 0.012, w.y) * ln(vUV.y, 0.85, 0.012, w.y);',
-        '    float r = h21(vec2(c.x, 3.0) + sd9() * 37.0), s = h21(vec2(floor(vUV.x * n), floor(vUV.y * (g ? 6.0 : 3.0))) + sd9() * 11.0);',
+        '    float r = h21(vec2(c.x, 3.0) + sd9() * 37.0), s = h21(vec2(floor(vUV.x * n), floor(vUV.y * (g ? 8.0 : 3.0))) + sd9() * 11.0);',
         '    float fx = smoothstep(0.35, 1.0, w.x), fp = smoothstep(0.35, 1.0, w.x * n);',
         '    float e = mix(step(r, vInfo.z) * (0.55 + 0.45 * fract(r * 7.0)), 0.76 * vInfo.z, fx) * mix(0.72 + 0.56 * s, 1.0, fp);',
         '    vec3 q = mix(winCol(fract(r * 13.0)), vec3(0.55, 0.78, 1.0), 0.6);',
         '    if (!g) e *= mix(0.62, 1.0, smoothstep(0.98, 0.70, vUV.y));',   // 上の段は少し暗い
-        '    return wall + q * a * b * e * (g ? 0.62 : 0.50);',
+        '    return mix(wall, mix(wallLit(g ? vec3(0.13, 0.105, 0.11) : vec3(0.52, 0.51, 0.49), vWall.y), q * e * (g ? 0.62 : 0.50), a * b), o);',
         '  }',
         '  if (k < 3.5) {',   // 3=日赤の病室の窓（1間に1つ、4枚の引き違い）
-        '    float a = cv(vUV.x, 0.13, 0.87, w.x) * cv((vUV.x - 0.13) / 0.185, 0.05, 0.95, w.x / 0.185), b = cv(vUV.y, 0.40, 0.80, w.y);',
+        '    float a = cv(vUV.x, 0.13, 0.87, w.x) * cv((vUV.x - c.x - 0.13) / 0.185, 0.05, 0.95, w.x / 0.185), b = cv(vUV.y, 0.40, 0.80, w.y);',
+        '    if (mt > 4.5 && mt < 5.5) {',
+        '      float fx = cv(vUV.x, 0.115, 0.885, w.x), sill = fx * cv(vUV.y, 0.23, 0.835, w.y), slot = (cv(vUV.x, 0.15, 0.46, w.x) + cv(vUV.x, 0.54, 0.85, w.x)) * cv(vUV.y, 0.27, 0.33, w.y);',
+        '      wall = mix(wall, wallLit(vec3(0.92, 0.93, 0.96), vWall.y), sill) * (1.0 - 0.55 * slot);',
+        '    }',
+        '    wall = mix(wall, wallLit(vec3(0.15, 0.21, 0.30), vWall.y), mt > 0.5 ? a * b : 0.0);',
         '    float r = h21(c + sd9() * 37.0), t = h21(c.yx + sd9() * 11.0);',
         '    vec3 near = winCol(t) * step(r, vInfo.z) * (0.42 + 0.50 * h21(c + 5.3)), avg = vec3(0.55, 0.78, 1.0) * 0.62 * vInfo.z;',
         '    return wall + mix(near, avg, far) * a * b;',
         '  }',
         '  if (k < 4.5) {',   // 4=日赤の波形のガラス（階ごとの帯と細い縦桟）
-        '    float a = cv(vUV.x, 0.05, 0.95, w.x), b = cv(vUV.y, 0.10, 0.92, w.y) * cv(vUV.y * 4.0, 0.06, 0.94, w.y * 4.0), r = h21(vec2(1.0, c.y) + sd9() * 37.0);',
-        '    return wall + vec3(0.42, 0.70, 1.0) * a * b * mix(0.16 + 0.26 * r, 0.29, smoothstep(0.35, 1.0, w.y));',
+        '    float a = cv(vUV.x, 0.05, 0.95, w.x), b = cv(vUV.y, 0.48, 0.92, w.y), d = cv(vUV.y, 0.0, 0.44, w.y), l = cv(vUV.y * 7.0, 0.0, 0.16, w.y * 7.0), r = h21(vec2(1.0, c.y) + sd9() * 37.0);',
+        '    vec3 fr = wallLit(vec3(0.62, 0.68, 0.70), vWall.y), gl = vec3(0.42, 0.70, 1.0) * mix(0.24 + 0.26 * r, 0.37, smoothstep(0.35, 1.0, w.y));',
+        '    return mix(fr, gl, a * b) * (1.0 - d) + d * (fr * l + (1.0 - l) * (wallLit(vec3(0.10, 0.17, 0.21), vWall.y) + gl * 0.10));',
         '  }',
+        '  if (mt > 0.5 && mt < 1.5) { float a5 = cv(vUV.x, 0.10, 0.90, w.x) * cv(vUV.x * 5.0, 0.05, 0.95, w.x * 5.0) * cv(vUV.y, 0.06, 0.92, w.y), h5 = 1.0 - 0.72 * cv(vUV.y, 0.0, 0.36, w.y); return mix(wall, mix(wallLit(vec3(0.42, 0.14, 0.18), vWall.y), vec3(0.50, 0.72, 0.95) * mix(0.12 + 0.34 * h21(vec2(floor(vUV.x), 9.0)), 0.29, smoothstep(0.35, 1.0, w.x)), h5), a5); }',
         '  return wall + vec3(0.62, 0.84, 1.0) * cv(vUV.x, 0.06, 0.94, w.x) * cv(vUV.y, 0.04, 0.96, w.y) * 0.62;',   // 5=日赤の円筒部の窓の帯
         '}',
         'void main(){',
@@ -1687,9 +1766,9 @@
       ].join('\n')
     });
     (function buildLandmarks() {
-      var pos = [], uv = [], info = [], idx = [], red = [], kind = [], KD = 0;
+      var pos = [], uv = [], info = [], idx = [], red = [], kind = [], KD = 0, wal = [], WQ = [0, 0, 0, 0, 0];   // WQ＝壁の種類・横の位置（始め・終わり）・高さ（下・上）
       function addQuad(a, b, c, d2, ua, ub, va, vb, inf) {
-        kind.push(KD, KD, KD, KD);
+        kind.push(KD, KD, KD, KD); wal.push(WQ[1], WQ[3], WQ[0], WQ[2], WQ[3], WQ[0], WQ[2], WQ[4], WQ[0], WQ[1], WQ[4], WQ[0]);
         var n = pos.length / 3;
         [a, b, c, d2].forEach(function (p) { pos.push(p[0], p[1], p[2]); info.push(inf[0], inf[1], inf[2]); });
         uv.push(ua, va, ub, va, ub, vb, ua, vb);
@@ -1707,7 +1786,7 @@
         var sh = new THREE.Shape(pts.map(function (p) { return new THREE.Vector2(p[0], -p[1]); }));   // 屋根（黒）
         var rg = new THREE.ShapeGeometry(sh); rg.rotateX(-Math.PI / 2);
         var rp = rg.attributes.position, ri = rg.index ? rg.index.array : null, base = pos.length / 3;
-        for (var k = 0; k < rp.count; k++) { pos.push(rp.getX(k), y1, rp.getZ(k)); uv.push(0, 0); info.push(seed, L.h, -1); kind.push(0); }
+        for (var k = 0; k < rp.count; k++) { pos.push(rp.getX(k), y1, rp.getZ(k)); uv.push(0, 0); info.push(seed, L.h, -1); kind.push(0); wal.push(0, 0, 0); }
         if (ri) for (var k2 = 0; k2 < ri.length; k2++) idx.push(base + ri[k2]);
         if (L.h >= 45) pts.forEach(function (p, j) { if (j % Math.max(1, Math.floor(pts.length / 4)) === 0) red.push(p[0], y1 + 1.2, p[1]); });
       });
@@ -1716,7 +1795,8 @@
         var G = -2, ox, oz, c, s, seed = 0;      // 見えている地面（y＝−2）の上に立てる
         function frame(x, z, deg) { ox = x; oz = z; c = Math.cos(deg * Math.PI / 180); s = Math.sin(deg * Math.PI / 180); }
         function W(u, v, h) { return [ox + u * c - v * s, G + h, oz + u * s + v * c]; }
-        function quad(p, q, h0, h1, k, ua, ub, va, vb, shade, rate) { KD = k; addQuad(W(p[0], p[1], h0), W(q[0], q[1], h0), W(q[0], q[1], h1), W(p[0], p[1], h1), ua, ub, va, vb, [seed, shade, rate || 0]); KD = 0; }
+        var MT = 0, FS = 1, X0 = 0, XD = 1, MS = [0, 0, 0, 0];      // MT＝壁の種類（0＝模様なし）、FS＝面の向きによる明るさ、X0・XD＝横の位置の始まりと向き、MS＝箱の4面の種類（手前・奥・u の大きい側・小さい側）
+        function quad(p, q, h0, h1, k, ua, ub, va, vb, shade, rate, xa, xb) { KD = k; if (MT) { WQ = [MT, X0 + XD * (xa || 0), X0 + XD * (xb || 0), h0, h1]; if (k !== 6) shade = FS; } addQuad(W(p[0], p[1], h0), W(q[0], q[1], h0), W(q[0], q[1], h1), W(p[0], p[1], h1), ua, ub, va, vb, [seed, shade, rate || 0]); KD = 0; WQ = [0, 0, 0, 0, 0]; }
         /* 壁 p→q（高さ h0〜h1）。win は窓の区画 {a,b：p からの距離、y0,y1：高さ、k：種類、n：間の数、m：階の数、r：点灯率}。重ならないように壁を分けて置く */
         function wall(p, q, h0, h1, shade, win) {
           var L = Math.hypot(q[0] - p[0], q[1] - p[1]), at = function (d) { return [p[0] + (q[0] - p[0]) * d / L, p[1] + (q[1] - p[1]) * d / L]; };
@@ -1725,46 +1805,48 @@
             var y0 = ys[i], y1 = ys[i + 1], x = 0; if (y1 - y0 < 1e-3) continue;
             var row = (win || []).filter(function (w) { return w.y0 < y1 - 1e-3 && w.y1 > y0 + 1e-3; }).sort(function (a, b) { return a.a - b.a; });
             row.forEach(function (w) {
-              if (w.a > x + 1e-3) quad(at(x), at(w.a), y0, y1, 7, 0, 0, 0, 0, shade);
+              if (w.a > x + 1e-3) quad(at(x), at(w.a), y0, y1, 7, 0, 0, 0, 0, shade, 0, x, w.a);
               seed = w.seed;
-              quad(at(w.a), at(w.b), y0, y1, w.k, 0, w.n, (y0 - w.y0) / (w.y1 - w.y0) * w.m, (y1 - w.y0) / (w.y1 - w.y0) * w.m, shade, w.r); x = w.b;
+              quad(at(w.a), at(w.b), y0, y1, w.k, 0, w.n, (y0 - w.y0) / (w.y1 - w.y0) * w.m, (y1 - w.y0) / (w.y1 - w.y0) * w.m, shade, w.r, w.a, w.b); x = w.b;
             });
-            if (x < L - 1e-3) quad(at(x), q, y0, y1, 7, 0, 0, 0, 0, shade);
+            if (x < L - 1e-3) quad(at(x), q, y0, y1, 7, 0, 0, 0, 0, shade, 0, x, L);
           }
         }
         function roof(P, h, shade) {
           var t = THREE.ShapeUtils.triangulateShape(P.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), []), n = pos.length / 3;
-          P.forEach(function (p) { var w = W(p[0], p[1], h); pos.push(w[0], w[1], w[2]); uv.push(0, 0); info.push(0, shade, 0); kind.push(7); });
+          P.forEach(function (p) { var w = W(p[0], p[1], h); pos.push(w[0], w[1], w[2]); uv.push(0, 0); info.push(0, shade, 0); kind.push(7); wal.push(0, 0, 0); });
           t.forEach(function (f) { idx.push(n + f[0], n + f[1], n + f[2]); });
         }
         function prism(P, h0, h1, shade, side, fl) { P.forEach(function (p, i) { var q = P[(i + 1) % P.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); wall(p, q, h0, h1, (side || [])[i] || shade, fl && L > 5 ? [{ a: 0.5, b: L - 0.5, y0: h0 + 0.3, y1: h1 - 0.5, k: 3, n: Math.max(1, Math.round((L - 1) / 5.2)), m: fl, r: 0.55, seed: 0.11 + i * 0.037 }] : null); }); roof(P, h1, shade * 0.6); }
         /* 箱 [u0,u1]×[v0,v1]。front＝v1 の面、back＝v0 の面の窓（位置は u で書く） */
         function box(u0, u1, v0, v1, h0, h1, sh, front, back) {
           var f = function (l, m) { return (l || []).map(function (w, i) { return { a: m ? u1 - w.u1 : w.u0 - u0, b: m ? u1 - w.u0 : w.u1 - u0, y0: w.y0, y1: w.y1, k: w.k, n: w.n, m: w.m, r: w.r, seed: w.s || 0.1 }; }); };
-          wall([u0, v1], [u1, v1], h0, h1, sh, f(front)); wall([u1, v0], [u0, v0], h0, h1, sh * 0.7, f(back, true));
-          wall([u1, v1], [u1, v0], h0, h1, sh * 0.62); wall([u0, v0], [u0, v1], h0, h1, sh * 0.62); roof([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], h1, sh * 0.6);
+          MT = MS[0]; FS = 1; X0 = u0; XD = 1; wall([u0, v1], [u1, v1], h0, h1, sh, f(front)); MT = MS[1]; FS = MS[4] || 0.85; X0 = u1; XD = -1; wall([u1, v0], [u0, v0], h0, h1, sh * 0.7, f(back, true));
+          FS = 0.72; MT = MS[2]; X0 = v1; XD = -1; wall([u1, v1], [u1, v0], h0, h1, sh * 0.62); MT = MS[3]; X0 = v0; XD = 1; wall([u0, v0], [u0, v1], h0, h1, sh * 0.62); MT = 0; roof([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], h1, sh * 0.6);
         }
         /* ---- 長岡駅（新幹線の駅ビル。長さ445m・奥行き46m・高さ27.2m）。u＝南端から北へ、v＝西（大手口）から東へ ---- */
         frame(-432.6, 1679.3, 36.92);
         var B = 4.2, dk = 0.014;
         function low(u0, n, w, y1, m, sd) { return { u0: u0, u1: u0 + n * w, y0: 0.3, y1: y1, k: 3, n: n, m: m, r: 0.72, s: sd }; }      // 低い階の窓（店・事務所）
+        MS = [2, 1, 3, 3, 1];      // 手前（v の大きい側）＝東口側、奥＝大手口側
         box(0, 445, 0, 45.8, 0, 27.2, dk, [   // 東口側
           low(25, 9, B, 13.6, 3, 0.26), low(74.4, 82, B, 13.6, 3, 0.39),
           { u0: 25, u1: 25 + 9 * B, y0: 14.6, y1: 24.2, k: 1, n: 9, m: 1, r: 0.93, s: 0.21 },
           { u0: 74.4, u1: 74.4 + 82 * B, y0: 14.6, y1: 24.2, k: 1, n: 82, m: 1, r: 0.93, s: 0.34 }
         ], [   // 大手口側（川の方を向く面）
-          low(15, 11, B, 14.7, 3, 0.43), low(70, 12, B, 10.4, 2, 0.58), low(132.5, 30, 4.15, 7.7, 2, 0.66), low(265, 37, B, 14.7, 3, 0.86),
+          low(15, 11, B, 14.7, 3, 0.43), low(70, 12, B, 10.4, 2, 0.58), low(132.5, 30, 4.15, 6.4, 2, 0.66), low(265, 37, B, 14.7, 3, 0.86),
           { u0: 15, u1: 15 + 11 * B, y0: 15.7, y1: 23.6, k: 1, n: 11, m: 1, r: 0.93, s: 0.47 },            // 南の白い壁の窓
           { u0: 70, u1: 70 + 12 * B, y0: 11.0, y1: 24.8, k: 2, n: 12, m: 1, r: 1.0, s: 0.55 },              // ガラス面 12間
           { u0: 132.5, u1: 132.5 + 30 * 4.15, y0: 15.7, y1: 25.3, k: 1, n: 30, m: 1, r: 0.93, s: 0.63 },    // 赤い壁の縦長の窓 30間（間の灰色の壁には窓が無い）
           { u0: 132.5, u1: 132.5 + 30 * 4.15, y0: 8.1, y1: 11.2, k: 5, n: 30, m: 1, r: 0.6, s: 0.71 },      // その下の低い窓
           { u0: 265, u1: 265 + 37 * B, y0: 15.7, y1: 25.3, k: 1, n: 37, m: 1, r: 0.93, s: 0.82 }            // 北の白い壁の窓 37間
         ]);
-        box(0, 63.8, -13.5, -0.05, 0, 12, dk, null, [low(1, 14, 4.4, 11, 3, 0.91)]);      // 南西の低い棟
+        MS = [4, 4, 4, 4, 1]; box(0, 63.8, -13.5, -0.05, 0, 12, dk, null, [low(1, 14, 4.4, 11, 3, 0.91)]);      // 南西の低い棟
         /* ---- 長岡赤十字病院（地上12階）。u＝川から見て左→右、v＝川の方へ ---- */
         frame(1750, 250, 38.5);
         var wl = 0.034, F0 = 10.4, FH = 4;               // 3階の床と、1階分の高さ
-        prism([[0.2,-71.5],[-67.2,-63.8],[-67.1,-41.8],[-59.1,-41.8],[-59.1,-37.1],[-65.1,-34.4],[-65.1,-27.8],[-54.7,-27.8],[-54.6,5.2],[-57.1,5.3],[-57.1,16.9],[5.6,16.7],[5.6,24.2],[12.7,24.2],[15.9,17.8],[81.8,16.3],[81.7,-0.6],[86.7,-0.7],[86.7,-3],[78.7,-4.3],[78.6,-12.6],[42.8,-12.5],[42.8,-21.4],[39.6,-21.5],[39.5,-34.8],[36.6,-34.8],[36.6,-37.7],[40.7,-40.8],[40.4,-45],[32.9,-54.6],[25.7,-53.8],[20.6,-65.3],[5.2,-65.3]], 0, 10, 0.013, null, 2);   // 低層部（れんが色の2階建て。外形は PLATEAU）
+        MT = 6; FS = 1; X0 = 0; XD = 1;
+        prism([[0.2,-71.5],[-67.2,-63.8],[-67.1,-41.8],[-59.1,-41.8],[-59.1,-37.1],[-65.1,-34.4],[-65.1,-27.8],[-54.7,-27.8],[-54.6,5.2],[-57.1,5.3],[-57.1,16.9],[5.6,16.7],[5.6,24.2],[12.7,24.2],[15.9,17.8],[81.8,16.3],[81.7,-0.6],[86.7,-0.7],[86.7,-3],[78.7,-4.3],[78.6,-12.6],[42.8,-12.5],[42.8,-21.4],[39.6,-21.5],[39.5,-34.8],[36.6,-34.8],[36.6,-37.7],[40.7,-40.8],[40.4,-45],[32.9,-54.6],[25.7,-53.8],[20.6,-65.3],[5.2,-65.3]], 0, 10, 0.013, null, 2); MT = 0; MS = [5, 5, 5, 5, 0.85];   // 低層部（れんが色の2階建て。外形は PLATEAU）
         function rooms(u0, u1, n, m, r, sd, y) { return { u0: u0, u1: u1, y0: y || F0, y1: (y || F0) + m * FH, k: 3, n: n, m: m, r: r, s: sd }; }
         box(-36.5, -30.6, -5, 5.5, 10, 47.5, wl * 0.8);                                                                     // 左端の階段・バルコニー
         box(-30.6, -7.8, -5, 6.8, 10, 49, wl, [rooms(-30.6, -7.8, 4, 8, 0.58, 0.13), rooms(-19.2, -7.8, 2, 1, 0.6, 0.29, F0 + 8 * FH)], [rooms(-30.6, -7.8, 4, 8, 0.5, 0.37)]);   // 左の棟（最上階の左2間は吹き抜けの開口）
@@ -1775,25 +1857,41 @@
         box(17.6, 29.2, -5, 12.6, 10, 43.2, wl * 0.8);
         (function () {      // 中央と右の間：2つの弧が並ぶ波形のガラス
           var P = [], N = 6, i; for (i = 0; i <= 2 * N; i++) { var t = (i % N) / N, half = i < N ? 0 : 1; if (i === 2 * N) { t = 1; half = 1; } P.push([17.6 + 5.8 * (half + t), 13.3 + (half ? 0.6 * (1 - t) : 0.6 * t) + 1.5 * Math.sin(Math.PI * t)]); }
-          for (i = 0; i < 2 * N; i++) { seed = 0.52; quad(P[i], P[i + 1], F0, F0 + 8 * FH, 4, i * 0.7, (i + 1) * 0.7, 0, 8, 0.012, 1); quad(P[i], P[i + 1], F0 + 8 * FH, 43.2, 7, 0, 0, 0, 0, wl); quad(P[i], P[i + 1], 0, F0, 7, 0, 0, 0, 0, 0.013); }
+          MT = 7; FS = 1; X0 = 0; XD = 1; for (i = 0; i < 2 * N; i++) { seed = 0.52; quad(P[i], P[i + 1], F0, F0 + 8 * FH, 4, i * 0.7, (i + 1) * 0.7, 0, 8, 0.012, 1, i, i + 1); quad(P[i], P[i + 1], F0 + 8 * FH, 43.2, 7, 0, 0, 0, 0, wl, 0, i, i + 1); MT = 6; quad(P[i], P[i + 1], 0, F0, 7, 0, 0, 0, 0, 0.013, 0, i, i + 1); MT = 7; } MT = 0;
           roof([[17.6, 12.5]].concat(P, [[29.2, 12.5]]), 43.2, wl * 0.6);
         })();
-        box(-7.8, 29.4, -10, 7.0, 43, 50.8, wl * 0.85);                                                                     // 12階の塔屋
+        MS = [7, 7, 7, 7, 0.85]; box(-7.8, 29.4, -10, 7.0, 43, 50.8, wl * 0.85);                                                                     // 12階の塔屋
         box(29.4, 48.6, -5, 7.8, 43, 50.8, wl);                                                                             // 赤十字のある塔屋
         (function () { var x = 45, y = 48.3, a = 0.5, b = 1.5, v = 8.1; [[x - b, x + b, y - a, y + a], [x - a, x + a, y + a, y + b], [x - a, x + a, y - b, y - a]].forEach(function (r) { quad([r[0], v], [r[1], v], r[2], r[3], 6, 0, 1, 0, 1, 0, 1); }); })();
         (function () {      // 円筒形の展望部（直径28m）。前の面に窓の帯
           var N = 48, R = 14, cu = 6.4, cv = 2.1, P = [], i; for (i = 0; i < N; i++) { var t = i / N * Math.PI * 2; P.push([cu + R * Math.sin(t), cv + R * Math.cos(t)]); }
           for (i = 0; i < N; i++) {
-            var p = P[i], q = P[(i + 1) % N], f = Math.cos((i + 0.5) / N * Math.PI * 2), sh = wl * (0.75 + 0.45 * Math.max(0, f)); seed = 0.9;
-            if (f > 0.1) { quad(p, q, 44, 46, 7, 0, 0, 0, 0, sh); quad(p, q, 46, 49.2, 5, i, i + 1, 0, 1, sh, 1); quad(p, q, 49.2, 53.3, 7, 0, 0, 0, 0, sh); } else quad(p, q, 44, 53.3, 7, 0, 0, 0, 0, sh);
+            var p = P[i], q = P[(i + 1) % N], f = Math.cos((i + 0.5) / N * Math.PI * 2), sh = wl * (0.75 + 0.45 * Math.max(0, f)), XA = i * 1.8326, XB = XA + 1.8326; seed = 0.9; MT = 7; FS = 0.72 + 0.34 * Math.max(0, f); X0 = 0; XD = 1;
+            if (f > 0.1) { quad(p, q, 44, 46, 7, 0, 0, 0, 0, sh, 0, XA, XB); quad(p, q, 46, 49.2, 5, i, i + 1, 0, 1, sh, 1, XA, XB); quad(p, q, 49.2, 53.3, 7, 0, 0, 0, 0, sh, 0, XA, XB); } else quad(p, q, 44, 53.3, 7, 0, 0, 0, 0, sh, 0, XA, XB); MT = 0;
             KD = 7; addQuad(W(p[0], p[1], 53.3), W(q[0], q[1], 53.3), W(cu, cv, 54.5), W(cu, cv, 54.5), 0, 0, 0, 0, [0, wl * 0.7, 0]); KD = 0;
           }
         })();
+        (function () {
+          var cv = document.createElement('canvas'), x = cv.getContext('2d'), F = '"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",sans-serif', p2 = [], t2 = [], ix = [];
+          cv.width = 512; cv.height = 768; x.textBaseline = 'middle'; x.textAlign = 'center';
+          function t(s, px, cx, cy, col, w, it) { x.font = (it ? 'italic 900 ' : 'bold ') + px + 'px ' + F; x.fillStyle = col; x.fillText(s, cx, cy, w); }
+          t('JR', 130, 215, 70, '#27a35a', 190, 1); t('長岡駅', 150, 256, 205, '#eef4ff', 470);                                             // 石張りの壁
+          t('JR', 84, 78, 364, '#27a35a', 120, 1); t('長岡駅', 70, 330, 350, '#eef4ff', 300); t('Nagaoka Station', 28, 330, 406, '#eef4ff', 330);   // ガラス面の上
+          t('JR', 84, 90, 482, '#eef4ff', 120, 1); t('長岡駅', 150, 256, 590, '#eef4ff', 470); t('NAGAOKA STATION', 50, 256, 705, '#eef4ff', 470);  // 東口側
+          frame(-432.6, 1679.3, 36.92);
+          function put(ua, ub, v, h0, h1, y0, y1) { var n = p2.length / 3; [[ua, h0, 0, y1], [ub, h0, 1, y1], [ub, h1, 1, y0], [ua, h1, 0, y0]].forEach(function (e) { var w = W(e[0], v, e[1]); p2.push(w[0], w[1], w[2]); t2.push(e[2], 1 - e[3] / 768); }); ix.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+          put(132.0, 126.0, -0.35, 18.9, 22.3, 0, 290); put(100.8, 91.8, -0.35, 24.7, 27.2, 290, 432); put(63.6, 73.6, 46.15, 16.6, 23.2, 432, 768);
+          var g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(t2, 2)); g2.setIndex(ix);
+          var tx = new THREE.CanvasTexture(cv); tx.anisotropy = 4;
+          scene.add(new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xb8c4d0 })));
+        })();
+        frame(1750, 250, 38.5);
         [[6.4, 2.1, 55.4], [47.8, 7, 52], [47.8, -4.2, 52], [-29.8, 6, 50.2]].forEach(function (p) { var w = W(p[0], p[1], p[2]); red.push(w[0], w[1], w[2]); });
       })();
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 1));
+      g.setAttribute('aWall', new THREE.Float32BufferAttribute(wal, 3));
       g.setAttribute('aUV', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('aInfo', new THREE.Float32BufferAttribute(info, 3));
       g.setIndex(idx);
@@ -9523,6 +9621,8 @@
     var SHOW_DAY = (function () {
       try {
         var hs = location.hash || '', m = /show=(0802|0803)/.exec(hs), rest = hs.replace(/^#/, '').split('&').filter(function (q) { return q && !/^(show|day)=/.test(q); }).join('&');
+        var q9 = /^#(?:([23o])-(\d{1,2})|k(\d{1,3}))(?=&|$)/.exec(hs);      // QRコードから開いた：日付と演目・曲（1回だけ使って、URL からは消す）
+        if (q9) { window.__qrGo = q9[3] ? ['k', +q9[3]] : [q9[1], +q9[2]]; rest = hs.replace(/^#[^&]*&?/, ''); try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch (e3) {} return q9[1] === '2' ? '0802' : '0803'; }
         if (/(show|day)=/.test(hs)) { try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch (e2) {} }
         if (m) return m[1];
       } catch (e) { /* 取得できない環境では既定の8月2日 */ }
@@ -19792,6 +19892,7 @@ var BW2 = 205, BH2 = 150;
     }
     function followFrom(pos) { var v = camSpot && VIEWS[AUTO_BANK === 'left' ? camSpot + 'L' : camSpot], t = v ? v.tgt : LAUNCH_C; followView = { name: camSpot || 'free', pos: pos.clone(), tgt: new THREE.Vector3(t[0], t[1], t[2]) }; }
     function setChase(on) {      // 自動の入／切。場所は変えない
+      if (on && MOTION && MOTION.on) MOTION.off(false);      // 自動を入れたら、モーションは切る
       var vel = gazeVel; camChase = !!on; gazeReset(); followView = null;
       if (camChase) { panLockPos = null; panPending.yaw = 0; panPending.pitch = 0; if (camSpot !== 'levee') followFrom(camStay || (camAnim ? camAnim.p1 : camera.position)); }
       else { gazeVel = vel; leveeFree = true; if (!camStay && !autoMode && !camAnim) camAim(); }
@@ -21238,7 +21339,7 @@ var BW2 = 205, BH2 = 150;
        テストモード・スケジュール画面）を表示の直前に英語へ置き換える。元の日本語は
        各文字の要素に覚えておき、日本語へ戻すときに元へ戻す
        ============================================================ */
-    var I18N = {"exact": {"VR長岡大花火大会2026": "VR Nagaoka Grand Fireworks 2026", "ドラッグで回転 ／ Shift+ドラッグで視線パン ／ ホイール・ピンチで拡大縮小 ／ 音声ONで3D立体音響": "Drag to orbit / Shift+drag to pan view / Wheel or pinch to zoom / Sound ON for 3D audio", "瞳孔間距離": "Eye separation", "スケジュール": "Schedule", "全景": "Overview", "マス席": "Box Seats", "タイトル表示": "Title", "押すと一時停止して、上空にこのページのQRコードを表示します。もう一度押すと消えて再開します": "Click to pause and show this page's QR code in the sky. Click again to hide it and resume", "左上の題名と言語ボタンの表示・非表示": "Show or hide the title and language buttons at the top left", "土手沿い": "Levee", "堤防の上を移動します。もう一度押すと、その場で止まります": "Travel along the levee. Press again to stop where you are", "いまの場所から、打ち上げ花火を自動で追います（入／切）": "Follow the fireworks from where you are (on/off)", "長生橋": "Chosei Br.", "大手大橋": "Ote Br.", "自動": "Auto", "音声 OFF": "Sound OFF", "音声 ON": "Sound ON", "煙 ON": "Smoke ON", "煙 OFF": "Smoke OFF", "ノーマル": "Normal", "軽量": "Light", "テスト": "Test", "テスト終了": "End test", "テストモード": "TEST MODE", "8月2日": "Aug 2", "8月3日": "Aug 3", "プログラム": "Program", "プログラム ― 8月2日（2026年 公式プログラム）": "Program — Aug 2 (2026 official program)", "プログラム ― 8月3日（2026年 公式プログラム）": "Program — Aug 3 (2026 official program)", "打ち上げスケジュール": "Launch schedule", "名称": "Name", "開始時刻": "Start time", "ループ再生": "Loop", "▶ 再生": "▶ Play", "■ 停止": "■ Stop", "打ち上げ時刻": "Launch time", "花火の種類": "Firework type", "色違い": "Variant", "位置": "Position", "発数": "Shells", "連発": "Repeats", "間隔(秒)": "Interval (s)", "開花(目安)": "Burst (est.)", "終了(目安)": "End (est.)", "メモ": "Memo", "操作": "Actions", "＋ 行を追加": "+ Add row", "時刻順に並べ替え": "Sort by time", "全体をずらす": "Shift all", "サンプル": "Sample", "2026/8/2 公式": "2026/8/2 official", "2026/8/3 公式": "2026/8/3 official", "全消去": "Clear all", "JSON書き出し": "Export JSON", "JSON読み込み": "Import JSON", "CSV書き出し": "Export CSV", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0)", "このブラウザでは WebGL が利用できないため、": "WebGL is not available in this browser,", "花火を表示できませんでした。": "so the fireworks could not be shown.", "瞳孔間距離（mm）": "Eye separation (mm)", "打ち上げタイムスケジュールの編集と再生": "Edit and play the launch schedule", "花火の表示モード切替（ノーマル⇄軽量）": "Firework display mode (Normal / Light)", "花火の種類を1種ずつ打ち上げるテストモード": "Test mode: launch each firework type one at a time", "8月2日と8月3日のショーを切り替える": "Switch between the Aug 2 and Aug 3 shows", "クリックで 8月3日 のショーへ切り替え": "Click to switch to the Aug 3 show", "クリックで 8月2日 のショーへ切り替え": "Click to switch to the Aug 2 show", "サイドバイサイドの立体視表示の切り替え": "Toggle side-by-side stereo view", "最初から再生": "Restart", "一時停止": "Pause", "再生": "Play", "操作ボタンの表示・非表示（H キー）": "Show / hide controls (H key)", "操作ボタンの表示・非表示（H）": "Show / hide controls (H)", "打ち上げタイムスケジュール": "Launch time schedule", "閉じる": "Close", "番外": "Extra", "フェニックス": "Phoenix", "フェニックス ― 導入": "Phoenix — Prelude", "フェニックス ― 展開": "Phoenix — Unfolding", "フェニックス ― 不死鳥の飛翔": "Phoenix — Flight of the Phoenix", "フェニックス ― 白銀の波": "Phoenix — Silver Wave", "フェニックス ― 余韻": "Phoenix — Afterglow", "静かな幕開け ― 低く静かに灯る、祈りと決意の光": "A quiet opening — low, gentle lights of prayer and resolve", "希望の広がり ― 幅が左右へ広がりスターマインが連動": "Hope spreading out — the line widens and the starmines join in", "クライマックス① ― 約2kmに翼を広げる金色の一斉開花": "Climax 1 — golden wings spread across about 2 km", "クライマックス② ― 白銀の錦冠が全幅の壁になり、千輪のシャンデリアが垂れる": "Climax 2 — a silver wall of kamuro with hanging chandeliers", "エンディング ― 最後の一発が静かに夜空に溶け込む": "Ending — the final shell melts quietly into the night sky", "天地人花火": "Tenchijin Fireworks", "大きな多層菊と千輪の野、椰子と交差する扇で描く戦国絵巻": "A Sengoku-era scroll of layered chrysanthemums, senrin fields, palms and crossing fans", "平和への祈り ― 8色の菊・柳・小割を基調に、鮮やかな多色が彩る": "A prayer for peace — eight-colour chrysanthemums, willows and small bursts", "ふるさとへの愛着 ― 赤から紫へ色が移り、最後は混色に弾ける": "Love for home — colours shift from red to purple, ending in a mixed burst", "慰霊の花火": "Memorial fireworks", "正三尺玉": "Sanjaku-dama (3-shaku shell)", "匠の花火": "Masters' Fireworks", "正三尺玉・スターマイン": "Sanjaku-dama & Starmine", "ナイアガラ＆正三尺玉３連発": "Niagara & triple Sanjaku-dama", "ナイアガラ＆正三尺玉（5号・7号・10号・30号の四段打ち）": "Niagara & Sanjaku-dama (4-stage: 5, 7, 10 and 30-gō)", "HOPE TO THE FUTURE～未来へ～": "HOPE TO THE FUTURE — Toward the Future", "オリジナルモード ― 花火の種類": "Original Mode — Firework types", "花火": "Fireworks", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成 ／ 非公式のファンメイド作品です（長岡まつり協議会とは関係ありません）": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0) / Unofficial fan-made work, not affiliated with the Nagaoka Festival Association", "VRで観る（Meta Quest など）": "View in VR (Meta Quest, etc.)", "ARで観る（パススルー・XREAL AURA など）": "View in AR (passthrough, XREAL AURA, etc.)", "右岸": "Right bank", "左岸": "Left bank", "眺める岸（右岸／左岸）の切り替え": "Switch the bank you watch from (right / left)", "自動カメラで移動する堤防（右岸／左岸）の切り替え": "Switch the levee the auto camera travels along (right / left bank)", "新潟県の輪郭：「地球地図日本」（国土地理院）を加工して作成": "Outline of Niigata Prefecture: derived from Global Map Japan (GSI)", "ドローン花火": "Drone show", "2026.8.2閉幕": "Closing, Aug. 2, 2026", "8月2日プログラム・8月3日プログラム・オリジナルモードを順に切り替える": "Cycle through the Aug 2 program, the Aug 3 program and original mode", "クリックで 8月3日プログラムへ": "Click for the Aug 3 program", "クリックで 8月2日プログラムへ": "Click for the Aug 2 program", "クリックで オリジナルモードへ": "Click for original mode", "8月2日プログラム": "Aug 2 Program", "8月3日プログラム": "Aug 3 Program", "オリジナルモード": "ORIGINAL MODE", "クリックでプログラムを表示／非表示": "Click to show or hide the program", "2026.8.3閉幕": "2026.8.3 Finale", "全画面": "Full Screen", "ブラウザの全画面表示の入／切": "Turn full screen on or off", "画面に触れると全画面に戻ります": "Tap to return to full screen", "全画面で見るには": "How to watch in full screen", "iPhone のブラウザは、ボタンでの全画面表示に対応していません。ホーム画面に追加すると、アドレスバーのない画面で見られます。": "iPhone browsers do not allow a full screen button. Add this page to your Home Screen to watch without the address bar.", "Safari の「共有」ボタンを押す（見当たらないときは、右下の「…」の中）": "Tap the Share button in Safari (it may be inside “…” at the bottom right)", "「ホーム画面に追加」を選ぶ（見当たらないときは「その他」の中）": "Choose “Add to Home Screen” (it may be inside “More”)", "「追加」を押す": "Tap “Add”", "ホーム画面にできたアイコンから開く": "Open it from the new icon on your Home Screen", "このブラウザでは、ボタンで全画面にできませんでした。Windows では F11 キーでも全画面になります。": "This browser did not allow full screen. On Windows you can also press F11.", "オリジナルモード ・ 1／19曲目": "ORIGINAL MODE ・ Song 1/19", "オリジナルモード ・ 2／19曲目": "ORIGINAL MODE ・ Song 2/19", "オリジナルモード ・ 3／19曲目": "ORIGINAL MODE ・ Song 3/19", "オリジナルモード ・ 4／19曲目": "ORIGINAL MODE ・ Song 4/19", "オリジナルモード ・ 5／19曲目": "ORIGINAL MODE ・ Song 5/19", "オリジナルモード ・ 6／19曲目": "ORIGINAL MODE ・ Song 6/19", "オリジナルモード ・ 7／19曲目": "ORIGINAL MODE ・ Song 7/19", "オリジナルモード ・ 8／19曲目": "ORIGINAL MODE ・ Song 8/19", "オリジナルモード ・ 9／19曲目": "ORIGINAL MODE ・ Song 9/19", "オリジナルモード ・ 10／19曲目": "ORIGINAL MODE ・ Song 10/19", "オリジナルモード ・ 11／19曲目": "ORIGINAL MODE ・ Song 11/19", "オリジナルモード ・ 12／19曲目": "ORIGINAL MODE ・ Song 12/19", "オリジナルモード ・ 13／19曲目": "ORIGINAL MODE ・ Song 13/19", "オリジナルモード ・ 14／19曲目": "ORIGINAL MODE ・ Song 14/19", "オリジナルモード ・ 15／19曲目": "ORIGINAL MODE ・ Song 15/19", "オリジナルモード ・ 16／19曲目": "ORIGINAL MODE ・ Song 16/19", "オリジナルモード ・ 17／19曲目": "ORIGINAL MODE ・ Song 17/19", "オリジナルモード ・ 18／19曲目": "ORIGINAL MODE ・ Song 18/19", "オリジナルモード ・ 19／19曲目": "ORIGINAL MODE ・ Song 19/19", "1曲目　ひまわりの花の迷路で": "Song 1: In the Sunflower Maze", "2曲目　欠片": "Song 2: Fragments", "3曲目　銀盤に咲いた華": "Song 3: A Flower on Silver Ice", "4曲目　すべてを変えてくれたら": "Song 4: If You Could Change Everything", "5曲目　夕日の向こうへ": "Song 5: Beyond the Sunset", "6曲目　Need Gat a Sky": "Song 6: Need Gat a Sky", "7曲目　夏の終わりに咲く花": "Song 7: Flowers at the End of Summer", "8曲目　絆": "Song 8: Bonds", "9曲目　朱鷺色": "Song 9: Toki-iro (Crested Ibis Pink)", "10曲目　Talk to me, mirror.": "Song 10: Talk to me, mirror.", "11曲目　Beneath the Painted Sky": "Song 11: Beneath the Painted Sky", "12曲目　The Golden Ascent": "Song 12: The Golden Ascent", "13曲目　Gravity of Snow": "Song 13: Gravity of Snow", "14曲目　After the Sky Glows": "Song 14: After the Sky Glows", "15曲目　Above the Silent Valley": "Song 15: Above the Silent Valley", "16曲目　パッヘルベル カノン(Remix)": "Song 16: Pachelbel’s Canon (Remix)", "17曲目　JUPITER": "Song 17: JUPITER", "18曲目　Beyond the Stars": "Song 18: Beyond the Stars", "19曲目　Gold Rain Over Tokyo": "Song 19: Gold Rain Over Tokyo", "木星": "Jupiter (Holst)", "欠片": "Fragments", "絆": "Bonds", "朱鷺色": "Toki-iro (Crested Ibis Pink)", "すべてを変えてくれたら": "If You Could Change Everything", "銀盤に咲いた華": "A Flower on Silver Ice", "夕日の向こうへ": "Beyond the Sunset", "夏の終わりに咲く花": "Flowers at the End of Summer", "ひまわりの花の迷路で": "In the Sunflower Maze", "パッヘルベル カノン(Remix)": "Pachelbel’s Canon (Remix)"}, "types": {"慰霊の花火": "Memorial fireworks", "ナイアガラ超大型スターマイン": "Niagara Super-large Starmine", "ベスビアス超大型スターマイン": "Vesuvius Super-large Starmine", "超大型スーパーベスビアス": "Super-large Super Vesuvius", "ベスビアス大スターマイン": "Vesuvius Large Starmine", "超大型ワイドスターマイン": "Super-large Wide Starmine", "スペシャルスターマイン": "Special Starmine", "超大型ミラクルスターマイン": "Super-large Miracle Starmine", "スターマイン": "Starmine", "花火": "Fireworks", "復興祈願花火フェニックス": "Phoenix — Fireworks of Prayer for Recovery", "米百俵花火・尺玉100連発": "Kome-hyappyo Fireworks — 100 Shakudama in a Row", "サプライズ花火": "Surprise Fireworks", "10号72発": "72 × No.10 shells", "10号20発・20号3発": "20 × No.10 & 3 × No.20 shells", "10号28発": "28 × No.10 shells", "10号60連発＆ベスビアス大スターマイン": "60 × No.10 in a row & Vesuvius Large Starmine", "7号12発・10号12発": "12 × No.7 & 12 × No.10 shells"}, "titles": {"白菊": "Shiragiku (White Chrysanthemum)", "カノン～この先に続く道(ミライ)に向かって～": "Canon — Toward the Road Ahead (the Future)", "純金箔24K 黄金の輝き": "24K Gold Leaf — Golden Radiance", "ガラスが拓く未来のとびら": "A Door to the Future Opened by Glass", "大河の恵み～水が生む紙の物語": "Gifts of the Great River — A Story of Paper Born from Water", "誰かのために！72年の感謝報恩": "For Someone! 72 Years of Gratitude", "米百俵の心": "The Spirit of Kome-hyappyo", "長岡から世界へ、希望の花束": "From Nagaoka to the World, a Bouquet of Hope", "ともに歩んだ80年、明日へ届ける感謝の響き": "80 Years Together, Echoes of Thanks for Tomorrow", "真夏のイルミネーション": "Midsummer Illumination", "人が想い描く未来、その先へ": "Toward the Future People Imagine, and Beyond", "心ひとつに": "Hearts as One", "未来へ ～平和を願って～": "To the Future — Wishing for Peace", "ふるさとの四季": "Four Seasons of Home", "福田グループスピリット ～100年先も誠実～": "Fukuda Group Spirit — Sincere for 100 More Years", "感謝の絆、未来への輝き": "Bonds of Thanks, Radiance for the Future", "すべての「いのち」にありがとう": "Thank You to Every Life", "AIRMANスパーキング": "AIRMAN Sparking", "故郷はひとつ": "One Hometown", "インプレッション・トリップ": "Impression Trip", "光差す明日へ": "Toward a Bright Tomorrow", "挑戦の精神": "Spirit of Challenge", "夜空に輝くプレミアム": "Premium Shining in the Night Sky", "エコの華": "Flowers of Eco", "光ある美しく豊かな世界へ": "Toward a Bright, Beautiful and Rich World", "夏の思い出": "Summer Memories", "スプラッシュファイヤー炎の舞": "Splash Fire — Dance of Flames", "ホテルニューオータニ長岡 感謝の大輪": "Hotel New Otani Nagaoka — Great Blooms of Thanks", "フェニックス2026": "Phoenix 2026", "長岡とともに技大、感謝の50年": "With Nagaoka, NUT — 50 Years of Thanks", "クリーンエナジー": "Clean Energy", "つながり": "Connections", "鉄にいのち ひとに未来": "Life to Steel, a Future for People", "龍華～未来へ続く日の光～": "Ryuka — Sunlight Leading to the Future", "「感謝」": "\"Gratitude\"", "皆さまへ創業百周年の感謝を込めて": "With Thanks to Everyone on Our 100th Anniversary", "空を見上げてごらん": "Look Up at the Sky", "映画「君と花火と約束と」": "The film \"You, Fireworks and a Promise\"", "上場記念花火 アリガトウナガオカ": "Listing Commemoration — Thank You, Nagaoka", "マンマのフルーツカーニバル": "Mamma's Fruit Carnival", "水とともに": "With Water", "つながれ！～モノづくりの未来へ～": "Connect! — To the Future of Making Things", "千人鮮色、ありがとうの花。": "A Thousand Vivid Colours, Flowers of Thanks", "この空の花": "Flowers of This Sky", "燃ゆる華心": "Burning Flower Heart", "アルプスアルパイン・シャイニングスター": "Alps Alpine Shining Star", "信濃川の夕涼み": "Evening Cool by the Shinano River", "あなたとずっとこの空と": "With You and This Sky, Forever", "金燦、銀燦": "Brilliant Gold, Brilliant Silver", "安心と感動に満ちた世界と未来のために": "For a World and Future Full of Peace of Mind and Wonder", "太陽の輝き": "Radiance of the Sun", "子供たちの未来のために": "For the Children's Future", "ともに創る未来へ": "Toward a Future We Build Together", "酔火連発 尺玉の響": "Intoxicating Rapid Fire — Echoes of Shakudama", "輝け愛花火": "Shine, Fireworks of Love", "天空華宴": "Floral Banquet in the Sky", "駆け抜ける丙午 60-60": "Racing Through the Fire-Horse Year 60-60", "No Attack,No Chance": "No Attack, No Chance", "平和への誓い": "A Vow for Peace", "夜空に感謝の花束": "A Bouquet of Thanks in the Night Sky", "世界への躍動": "Leaping Toward the World", "大河の夕景": "Evening View of the Great River", "99年分のありがとうを込めて": "With 99 Years of Thanks", "ラブラブファイヤー2026": "Love Love Fire 2026", "アイデアと技術の宝石箱": "A Jewel Box of Ideas and Technology", "未来飛翔": "Flight to the Future", "新潟の未来を見つめ続けて": "Always Watching Over Niigata's Future", "パラダイス・イン・ザ・スカイ": "Paradise in the Sky", "支社開設60周年 感謝を空へ 安心を未来へ": "60 Years of Our Branch — Thanks to the Sky, Peace of Mind to the Future", "mirai": "mirai", "白菊」（10号3発": "Shiragiku\" (3 × No.10", "「新潟の未来を見つめ続けて」": "\"Always Watching Over Niigata's Future\"", "感謝": "Gratitude"}, "cat": ["White Chrysanthemum (Shiragiku)", "Sanjaku-dama", "Sparse Long-tail Stars", "Silver Umbrella", "Red-head Shell", "Butterfly Shell", "Nishiki Kamuro", "Willow", "Silver Kamuro", "Single-colour Chrysanthemum", "Single-colour Willow", "Senrin", "Senrin Tiers", "Chandelier Senrin", "Swarm of Small Bursts", "Peony", "Saturn", "Palm", "Rainbow Changing Willow", "Woven Multi-colour Arcs", "Two-band Shell", "Bees", "Colour-changing Shell", "Multi-layer Shell", "Four-core Peony", "Tipped Multi-layer Chrysanthemum", "Large Multi-layer Chrysanthemum", "Starmine", "Shakudama (Finale)", "Multi-colour Sphere", "Phoenix Sphere (White)", "Phoenix Sphere (Gold)", "Phoenix Band", "Quiet Small Sphere", "Fan Mine", "Crossing Fans", "Radial Fan", "Arch", "Vertical Arch", "Fan Arch", "Trailing Arch", "Niagara", "Changing Chrysanthemum A", "Changing Chrysanthemum B", "Changing Chrysanthemum C", "Changing Chrysanthemum D", "Changing Chrysanthemum E", "Changing Chrysanthemum F", "Changing Chrysanthemum G", "9 Chrysanthemums (Grid)", "9 Pointillist Chrysanthemums (Collage)", "Snowflake", "Palm A", "Gampuku Shakudama A", "Gampuku Shakudama B", "Gampuku Shakudama C", "Gampuku Shakudama D", "Gampuku Shakudama E", "Gampuku Shakudama F", "Gampuku Shakudama G", "Gampuku Shakudama H", "Gampuku Shakudama I", "Trailing Fan Arch", "Heart Outline", "Heart Willow", "Heart Diamond", "Star Outline", "Star Willow", "Star Diamond", "Six-core Peony", "Peony Willow", "Gradient Peony", "Rotating Peony", "Cored Eight-way Changing Chrysanthemum", "Senrin Chrysanthemum", "Marigold", "Cosmos", "Snowdrop (Yukiwariso)", "Bush Clover", "Hydrangea", "Red Spider Lily", "Forget-me-not", "Anemone (Nirinso)", "Sanjaku-dama Colourful Small-burst Swarm", "Sanjaku-dama Red Small Bursts", "Trailing Fan Arch (Silver)", "Palm Set of 3 (Silver)", "Ring", "Earth (Triple Ring)", "Smile", "Silver Strobe Chrysanthemum", "Crackle", "Nishiki Kamuro with Coloured Tips", "Fireflies", "Cube", "Pearl Chrysanthemum (Red / Blue)", "Changing Umbrella", "Orange Tufts (Set of 10)", "Red-tail Sanjaku-dama", "Silver Kamuro with Coloured Core", "Small-burst Willow", "Small-burst Chrysanthemum", "Small-burst Willow (Vivid)", "Small-burst Chrysanthemum (Vivid)", "Bowl Willow with Chrysanthemum Core", "Trailing Fan Arch (Pale Gradation)", "Trailing Fan Arch (7 Colours)", "Bowl Willow with Chrysanthemum Core (Large)", "Colour-dotted Peony", "Radial Fan (7 Single Colours)", "Small-burst Willow (Silver / Green)", "Small-burst Chrysanthemum (Silver / Green)", "Star Outline (Silver / Light Blue / Violet-blue / Blue)", "Star Willow (Silver / Light Blue / Violet-blue / Blue)", "Star Diamond (Silver / Light Blue / Violet-blue / Blue)", "Snowflake (White / Light Blue / Violet-blue / Blue)", "Ice Flower (White / Light Blue / Violet-blue / Blue)", "Chrysanthemum, Willow & Peony (Violet-blue)", "Small-burst Willow (Light Blue / Violet-blue)", "Small-burst Chrysanthemum (Light Blue / Violet-blue)", "Fan Arch (Violet-blue / Blue)", "Trailing Fan Arch (Light Blue / Violet-blue / Blue)", "Arch (Violet-blue / Blue)", "Vertical Arch (Violet-blue / Blue)", "Fan Arch (Red / Pink / Purple)", "Trailing Fan Arch (Red / Pink / Purple)", "Arch (Red / Pink / Purple)", "Vertical Arch (Red)", "Butterfly Shell (Red / Pink)", "Ring (Red / Pink / Purple / Blue / Light Blue / Silver)", "Mirror Shell (Half Red, Half Blue)", "Heart Outline (Red / Blue / Pink / Purple, Same Size)", "Heart Willow (Red / Blue / Purple, Same Size)", "Sunflower (Yellow / Orange / Yellow-green)", "Fan Arch (Yellow / Orange / Yellow-green)", "Trailing Fan Arch (Yellow / Orange / Yellow-green)", "Arch (Yellow / Orange / Yellow-green)", "Radial Fan (Yellow / Orange / Yellow-green)", "Fan Mine (Yellow / Orange / Yellow-green)", "Small-burst Willow (Yellow / Yellow-green)", "Small-burst Chrysanthemum (Yellow / Yellow-green)", "Chrysanthemum, Willow, Peony & Shakudama (Yellow-green)"], "words": [["開花高度", "Burst height"], ["到達高さ", "Height"], ["赤 幅約", "red: width approx. "], ["青 幅約", "blue: width approx. "], ["青紫 幅約", "violet-blue: width approx. "], ["ピンク 幅約", "pink: width approx. "], ["開花時の大きさ", "Burst size"], ["大きさ", "Size"], ["寿命", "Life"], ["直径約", "diameter approx. "], ["幅約", "width approx. "], ["高さ約", "height approx. "], ["約", "approx. "], ["秒", " s"], ["経過", "Elapsed"], ["次 ", "Next "], ["終了（■停止でショーへ戻る）", "Finished (■ Stop to return to the show)"], ["スケジュール ", "Schedule "], ["自動", "Auto"], ["中央", "Center"], ["左", "Left"], ["右", "Right"], ["散らす", "Spread"], ["ランダム", "Random"], ["コントローラ：左スティック 移動／右スティック 見回す／LT・RT 下降・上昇／A 自動／B 一時停止／X ボタン表示／Y 音声", "Controller: Left stick move / Right stick look / LT·RT down·up / A auto / B pause / X controls / Y sound"], ["行", " rows"], ["発", " shells"], ["分", " min "], ["〜", " – "], [" ・ ", " · "], ["／", " / "], ["号数", "Shell size"], ["号", "-gō"]]};
+    var I18N = {"exact": {"VR長岡大花火大会2026": "VR Nagaoka Grand Fireworks 2026", "ドラッグで回転 ／ Shift+ドラッグで視線パン ／ ホイール・ピンチで拡大縮小 ／ 音声ONで3D立体音響": "Drag to orbit / Shift+drag to pan view / Wheel or pinch to zoom / Sound ON for 3D audio", "瞳孔間距離": "Eye separation", "スケジュール": "Schedule", "全景": "Overview", "マス席": "Box Seats", "タイトル表示": "Title", "押すと一時停止して、上空にいまの演目・曲のQRコードを表示します。もう一度押すと消えて再開します": "Click to pause and show a QR code for the current program or song in the sky. Click again to hide it and resume", "左上の題名と言語ボタンの表示・非表示": "Show or hide the title and language buttons at the top left", "土手沿い": "Levee", "堤防の上を移動します。もう一度押すと、その場で止まります": "Travel along the levee. Press again to stop where you are", "いまの場所から、打ち上げ花火を自動で追います（入／切）": "Follow the fireworks from where you are (on/off)", "長生橋": "Chosei Br.", "大手大橋": "Ote Br.", "自動": "Auto", "音声 OFF": "Sound OFF", "音声 ON": "Sound ON", "煙 ON": "Smoke ON", "煙 OFF": "Smoke OFF", "ノーマル": "Normal", "軽量": "Light", "テスト": "Test", "テスト終了": "End test", "テストモード": "TEST MODE", "8月2日": "Aug 2", "8月3日": "Aug 3", "プログラム": "Program", "プログラム ― 8月2日（2026年 公式プログラム）": "Program — Aug 2 (2026 official program)", "プログラム ― 8月3日（2026年 公式プログラム）": "Program — Aug 3 (2026 official program)", "打ち上げスケジュール": "Launch schedule", "名称": "Name", "開始時刻": "Start time", "ループ再生": "Loop", "▶ 再生": "▶ Play", "■ 停止": "■ Stop", "打ち上げ時刻": "Launch time", "花火の種類": "Firework type", "色違い": "Variant", "位置": "Position", "発数": "Shells", "連発": "Repeats", "間隔(秒)": "Interval (s)", "開花(目安)": "Burst (est.)", "終了(目安)": "End (est.)", "メモ": "Memo", "操作": "Actions", "＋ 行を追加": "+ Add row", "時刻順に並べ替え": "Sort by time", "全体をずらす": "Shift all", "サンプル": "Sample", "2026/8/2 公式": "2026/8/2 official", "2026/8/3 公式": "2026/8/3 official", "全消去": "Clear all", "JSON書き出し": "Export JSON", "JSON読み込み": "Import JSON", "CSV書き出し": "Export CSV", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0)", "このブラウザでは WebGL が利用できないため、": "WebGL is not available in this browser,", "花火を表示できませんでした。": "so the fireworks could not be shown.", "瞳孔間距離（mm）": "Eye separation (mm)", "打ち上げタイムスケジュールの編集と再生": "Edit and play the launch schedule", "花火の表示モード切替（ノーマル⇄軽量）": "Firework display mode (Normal / Light)", "花火の種類を1種ずつ打ち上げるテストモード": "Test mode: launch each firework type one at a time", "8月2日と8月3日のショーを切り替える": "Switch between the Aug 2 and Aug 3 shows", "クリックで 8月3日 のショーへ切り替え": "Click to switch to the Aug 3 show", "クリックで 8月2日 のショーへ切り替え": "Click to switch to the Aug 2 show", "サイドバイサイドの立体視表示の切り替え": "Toggle side-by-side stereo view", "最初から再生": "Restart", "一時停止": "Pause", "再生": "Play", "操作ボタンの表示・非表示（H キー）": "Show / hide controls (H key)", "操作ボタンの表示・非表示（H）": "Show / hide controls (H)", "打ち上げタイムスケジュール": "Launch time schedule", "閉じる": "Close", "番外": "Extra", "フェニックス": "Phoenix", "フェニックス ― 導入": "Phoenix — Prelude", "フェニックス ― 展開": "Phoenix — Unfolding", "フェニックス ― 不死鳥の飛翔": "Phoenix — Flight of the Phoenix", "フェニックス ― 白銀の波": "Phoenix — Silver Wave", "フェニックス ― 余韻": "Phoenix — Afterglow", "静かな幕開け ― 低く静かに灯る、祈りと決意の光": "A quiet opening — low, gentle lights of prayer and resolve", "希望の広がり ― 幅が左右へ広がりスターマインが連動": "Hope spreading out — the line widens and the starmines join in", "クライマックス① ― 約2kmに翼を広げる金色の一斉開花": "Climax 1 — golden wings spread across about 2 km", "クライマックス② ― 白銀の錦冠が全幅の壁になり、千輪のシャンデリアが垂れる": "Climax 2 — a silver wall of kamuro with hanging chandeliers", "エンディング ― 最後の一発が静かに夜空に溶け込む": "Ending — the final shell melts quietly into the night sky", "天地人花火": "Tenchijin Fireworks", "大きな多層菊と千輪の野、椰子と交差する扇で描く戦国絵巻": "A Sengoku-era scroll of layered chrysanthemums, senrin fields, palms and crossing fans", "平和への祈り ― 8色の菊・柳・小割を基調に、鮮やかな多色が彩る": "A prayer for peace — eight-colour chrysanthemums, willows and small bursts", "ふるさとへの愛着 ― 赤から紫へ色が移り、最後は混色に弾ける": "Love for home — colours shift from red to purple, ending in a mixed burst", "慰霊の花火": "Memorial fireworks", "正三尺玉": "Sanjaku-dama (3-shaku shell)", "匠の花火": "Masters' Fireworks", "正三尺玉・スターマイン": "Sanjaku-dama & Starmine", "ナイアガラ＆正三尺玉３連発": "Niagara & triple Sanjaku-dama", "ナイアガラ＆正三尺玉（5号・7号・10号・30号の四段打ち）": "Niagara & Sanjaku-dama (4-stage: 5, 7, 10 and 30-gō)", "HOPE TO THE FUTURE～未来へ～": "HOPE TO THE FUTURE — Toward the Future", "オリジナルモード ― 花火の種類": "Original Mode — Firework types", "花火": "Fireworks", "地形・橋の位置・建物：国土交通省 PLATEAU 長岡市（CC BY 4.0）を加工して作成 ／ 非公式のファンメイド作品です（長岡まつり協議会とは関係ありません）": "Terrain, bridges and buildings: derived from MLIT PLATEAU Nagaoka City (CC BY 4.0) / Unofficial fan-made work, not affiliated with the Nagaoka Festival Association", "VRで観る（Meta Quest など）": "View in VR (Meta Quest, etc.)", "ARで観る（パススルー・XREAL AURA など）": "View in AR (passthrough, XREAL AURA, etc.)", "右岸": "Right bank", "左岸": "Left bank", "眺める岸（右岸／左岸）の切り替え": "Switch the bank you watch from (right / left)", "自動カメラで移動する堤防（右岸／左岸）の切り替え": "Switch the levee the auto camera travels along (right / left bank)", "新潟県の輪郭：「地球地図日本」（国土地理院）を加工して作成": "Outline of Niigata Prefecture: derived from Global Map Japan (GSI)", "ドローン花火": "Drone show", "2026.8.2閉幕": "Closing, Aug. 2, 2026", "8月2日プログラム・8月3日プログラム・オリジナルモードを順に切り替える": "Cycle through the Aug 2 program, the Aug 3 program and original mode", "クリックで 8月3日プログラムへ": "Click for the Aug 3 program", "クリックで 8月2日プログラムへ": "Click for the Aug 2 program", "クリックで オリジナルモードへ": "Click for original mode", "8月2日プログラム": "Aug 2 Program", "8月3日プログラム": "Aug 3 Program", "オリジナルモード": "ORIGINAL MODE", "クリックでプログラムを表示／非表示": "Click to show or hide the program", "2026.8.3閉幕": "2026.8.3 Finale", "全画面": "Full Screen", "ブラウザの全画面表示の入／切": "Turn full screen on or off", "画面に触れると全画面に戻ります": "Tap to return to full screen", "全画面で見るには": "How to watch in full screen", "iPhone のブラウザは、ボタンでの全画面表示に対応していません。ホーム画面に追加すると、アドレスバーのない画面で見られます。": "iPhone browsers do not allow a full screen button. Add this page to your Home Screen to watch without the address bar.", "Safari の「共有」ボタンを押す（見当たらないときは、右下の「…」の中）": "Tap the Share button in Safari (it may be inside “…” at the bottom right)", "「ホーム画面に追加」を選ぶ（見当たらないときは「その他」の中）": "Choose “Add to Home Screen” (it may be inside “More”)", "「追加」を押す": "Tap “Add”", "ホーム画面にできたアイコンから開く": "Open it from the new icon on your Home Screen", "このブラウザでは、ボタンで全画面にできませんでした。Windows では F11 キーでも全画面になります。": "This browser did not allow full screen. On Windows you can also press F11.", "オリジナルモード ・ 1／19曲目": "ORIGINAL MODE ・ Song 1/19", "オリジナルモード ・ 2／19曲目": "ORIGINAL MODE ・ Song 2/19", "オリジナルモード ・ 3／19曲目": "ORIGINAL MODE ・ Song 3/19", "オリジナルモード ・ 4／19曲目": "ORIGINAL MODE ・ Song 4/19", "オリジナルモード ・ 5／19曲目": "ORIGINAL MODE ・ Song 5/19", "オリジナルモード ・ 6／19曲目": "ORIGINAL MODE ・ Song 6/19", "オリジナルモード ・ 7／19曲目": "ORIGINAL MODE ・ Song 7/19", "オリジナルモード ・ 8／19曲目": "ORIGINAL MODE ・ Song 8/19", "オリジナルモード ・ 9／19曲目": "ORIGINAL MODE ・ Song 9/19", "オリジナルモード ・ 10／19曲目": "ORIGINAL MODE ・ Song 10/19", "オリジナルモード ・ 11／19曲目": "ORIGINAL MODE ・ Song 11/19", "オリジナルモード ・ 12／19曲目": "ORIGINAL MODE ・ Song 12/19", "オリジナルモード ・ 13／19曲目": "ORIGINAL MODE ・ Song 13/19", "オリジナルモード ・ 14／19曲目": "ORIGINAL MODE ・ Song 14/19", "オリジナルモード ・ 15／19曲目": "ORIGINAL MODE ・ Song 15/19", "オリジナルモード ・ 16／19曲目": "ORIGINAL MODE ・ Song 16/19", "オリジナルモード ・ 17／19曲目": "ORIGINAL MODE ・ Song 17/19", "オリジナルモード ・ 18／19曲目": "ORIGINAL MODE ・ Song 18/19", "オリジナルモード ・ 19／19曲目": "ORIGINAL MODE ・ Song 19/19", "1曲目　ひまわりの花の迷路で": "Song 1: In the Sunflower Maze", "2曲目　欠片": "Song 2: Fragments", "3曲目　銀盤に咲いた華": "Song 3: A Flower on Silver Ice", "4曲目　すべてを変えてくれたら": "Song 4: If You Could Change Everything", "5曲目　夕日の向こうへ": "Song 5: Beyond the Sunset", "6曲目　Need Gat a Sky": "Song 6: Need Gat a Sky", "7曲目　夏の終わりに咲く花": "Song 7: Flowers at the End of Summer", "8曲目　絆": "Song 8: Bonds", "9曲目　朱鷺色": "Song 9: Toki-iro (Crested Ibis Pink)", "10曲目　Talk to me, mirror.": "Song 10: Talk to me, mirror.", "11曲目　Beneath the Painted Sky": "Song 11: Beneath the Painted Sky", "12曲目　The Golden Ascent": "Song 12: The Golden Ascent", "13曲目　Gravity of Snow": "Song 13: Gravity of Snow", "14曲目　After the Sky Glows": "Song 14: After the Sky Glows", "15曲目　Above the Silent Valley": "Song 15: Above the Silent Valley", "16曲目　パッヘルベル カノン(Remix)": "Song 16: Pachelbel’s Canon (Remix)", "17曲目　JUPITER": "Song 17: JUPITER", "18曲目　Beyond the Stars": "Song 18: Beyond the Stars", "19曲目　Gold Rain Over Tokyo": "Song 19: Gold Rain Over Tokyo", "木星": "Jupiter (Holst)", "欠片": "Fragments", "絆": "Bonds", "朱鷺色": "Toki-iro (Crested Ibis Pink)", "すべてを変えてくれたら": "If You Could Change Everything", "銀盤に咲いた華": "A Flower on Silver Ice", "夕日の向こうへ": "Beyond the Sunset", "夏の終わりに咲く花": "Flowers at the End of Summer", "ひまわりの花の迷路で": "In the Sunflower Maze", "パッヘルベル カノン(Remix)": "Pachelbel’s Canon (Remix)", "モーション": "Motion", "端末の向きに合わせて、カメラの向きを変えます（入／切）": "Turn your device to look around (on/off)", "端末を動かすと、向けた方向が見えます": "Move your device to look around", "画面に触れるとモーションに戻ります": "Tap to return to Motion", "モーションを使うには": "How to use Motion", "向きのセンサーの利用が許可されていません。Safari をいったん終了して開き直し、もう一度「モーション」を押して、確認の画面で「許可」を選んでください。": "Motion access is not allowed. Close Safari, open this page again, tap \"Motion\" and choose \"Allow\".", "この端末やブラウザでは、向きのセンサーを使えませんでした。Android の Chrome では、「設定」→「サイトの設定」→「モーション センサー」が許可になっているか確かめてください。": "This device or browser did not provide motion data. In Chrome on Android, check that Settings > Site settings > Motion sensors is allowed."}, "types": {"慰霊の花火": "Memorial fireworks", "ナイアガラ超大型スターマイン": "Niagara Super-large Starmine", "ベスビアス超大型スターマイン": "Vesuvius Super-large Starmine", "超大型スーパーベスビアス": "Super-large Super Vesuvius", "ベスビアス大スターマイン": "Vesuvius Large Starmine", "超大型ワイドスターマイン": "Super-large Wide Starmine", "スペシャルスターマイン": "Special Starmine", "超大型ミラクルスターマイン": "Super-large Miracle Starmine", "スターマイン": "Starmine", "花火": "Fireworks", "復興祈願花火フェニックス": "Phoenix — Fireworks of Prayer for Recovery", "米百俵花火・尺玉100連発": "Kome-hyappyo Fireworks — 100 Shakudama in a Row", "サプライズ花火": "Surprise Fireworks", "10号72発": "72 × No.10 shells", "10号20発・20号3発": "20 × No.10 & 3 × No.20 shells", "10号28発": "28 × No.10 shells", "10号60連発＆ベスビアス大スターマイン": "60 × No.10 in a row & Vesuvius Large Starmine", "7号12発・10号12発": "12 × No.7 & 12 × No.10 shells"}, "titles": {"白菊": "Shiragiku (White Chrysanthemum)", "カノン～この先に続く道(ミライ)に向かって～": "Canon — Toward the Road Ahead (the Future)", "純金箔24K 黄金の輝き": "24K Gold Leaf — Golden Radiance", "ガラスが拓く未来のとびら": "A Door to the Future Opened by Glass", "大河の恵み～水が生む紙の物語": "Gifts of the Great River — A Story of Paper Born from Water", "誰かのために！72年の感謝報恩": "For Someone! 72 Years of Gratitude", "米百俵の心": "The Spirit of Kome-hyappyo", "長岡から世界へ、希望の花束": "From Nagaoka to the World, a Bouquet of Hope", "ともに歩んだ80年、明日へ届ける感謝の響き": "80 Years Together, Echoes of Thanks for Tomorrow", "真夏のイルミネーション": "Midsummer Illumination", "人が想い描く未来、その先へ": "Toward the Future People Imagine, and Beyond", "心ひとつに": "Hearts as One", "未来へ ～平和を願って～": "To the Future — Wishing for Peace", "ふるさとの四季": "Four Seasons of Home", "福田グループスピリット ～100年先も誠実～": "Fukuda Group Spirit — Sincere for 100 More Years", "感謝の絆、未来への輝き": "Bonds of Thanks, Radiance for the Future", "すべての「いのち」にありがとう": "Thank You to Every Life", "AIRMANスパーキング": "AIRMAN Sparking", "故郷はひとつ": "One Hometown", "インプレッション・トリップ": "Impression Trip", "光差す明日へ": "Toward a Bright Tomorrow", "挑戦の精神": "Spirit of Challenge", "夜空に輝くプレミアム": "Premium Shining in the Night Sky", "エコの華": "Flowers of Eco", "光ある美しく豊かな世界へ": "Toward a Bright, Beautiful and Rich World", "夏の思い出": "Summer Memories", "スプラッシュファイヤー炎の舞": "Splash Fire — Dance of Flames", "ホテルニューオータニ長岡 感謝の大輪": "Hotel New Otani Nagaoka — Great Blooms of Thanks", "フェニックス2026": "Phoenix 2026", "長岡とともに技大、感謝の50年": "With Nagaoka, NUT — 50 Years of Thanks", "クリーンエナジー": "Clean Energy", "つながり": "Connections", "鉄にいのち ひとに未来": "Life to Steel, a Future for People", "龍華～未来へ続く日の光～": "Ryuka — Sunlight Leading to the Future", "「感謝」": "\"Gratitude\"", "皆さまへ創業百周年の感謝を込めて": "With Thanks to Everyone on Our 100th Anniversary", "空を見上げてごらん": "Look Up at the Sky", "映画「君と花火と約束と」": "The film \"You, Fireworks and a Promise\"", "上場記念花火 アリガトウナガオカ": "Listing Commemoration — Thank You, Nagaoka", "マンマのフルーツカーニバル": "Mamma's Fruit Carnival", "水とともに": "With Water", "つながれ！～モノづくりの未来へ～": "Connect! — To the Future of Making Things", "千人鮮色、ありがとうの花。": "A Thousand Vivid Colours, Flowers of Thanks", "この空の花": "Flowers of This Sky", "燃ゆる華心": "Burning Flower Heart", "アルプスアルパイン・シャイニングスター": "Alps Alpine Shining Star", "信濃川の夕涼み": "Evening Cool by the Shinano River", "あなたとずっとこの空と": "With You and This Sky, Forever", "金燦、銀燦": "Brilliant Gold, Brilliant Silver", "安心と感動に満ちた世界と未来のために": "For a World and Future Full of Peace of Mind and Wonder", "太陽の輝き": "Radiance of the Sun", "子供たちの未来のために": "For the Children's Future", "ともに創る未来へ": "Toward a Future We Build Together", "酔火連発 尺玉の響": "Intoxicating Rapid Fire — Echoes of Shakudama", "輝け愛花火": "Shine, Fireworks of Love", "天空華宴": "Floral Banquet in the Sky", "駆け抜ける丙午 60-60": "Racing Through the Fire-Horse Year 60-60", "No Attack,No Chance": "No Attack, No Chance", "平和への誓い": "A Vow for Peace", "夜空に感謝の花束": "A Bouquet of Thanks in the Night Sky", "世界への躍動": "Leaping Toward the World", "大河の夕景": "Evening View of the Great River", "99年分のありがとうを込めて": "With 99 Years of Thanks", "ラブラブファイヤー2026": "Love Love Fire 2026", "アイデアと技術の宝石箱": "A Jewel Box of Ideas and Technology", "未来飛翔": "Flight to the Future", "新潟の未来を見つめ続けて": "Always Watching Over Niigata's Future", "パラダイス・イン・ザ・スカイ": "Paradise in the Sky", "支社開設60周年 感謝を空へ 安心を未来へ": "60 Years of Our Branch — Thanks to the Sky, Peace of Mind to the Future", "mirai": "mirai", "白菊」（10号3発": "Shiragiku\" (3 × No.10", "「新潟の未来を見つめ続けて」": "\"Always Watching Over Niigata's Future\"", "感謝": "Gratitude"}, "cat": ["White Chrysanthemum (Shiragiku)", "Sanjaku-dama", "Sparse Long-tail Stars", "Silver Umbrella", "Red-head Shell", "Butterfly Shell", "Nishiki Kamuro", "Willow", "Silver Kamuro", "Single-colour Chrysanthemum", "Single-colour Willow", "Senrin", "Senrin Tiers", "Chandelier Senrin", "Swarm of Small Bursts", "Peony", "Saturn", "Palm", "Rainbow Changing Willow", "Woven Multi-colour Arcs", "Two-band Shell", "Bees", "Colour-changing Shell", "Multi-layer Shell", "Four-core Peony", "Tipped Multi-layer Chrysanthemum", "Large Multi-layer Chrysanthemum", "Starmine", "Shakudama (Finale)", "Multi-colour Sphere", "Phoenix Sphere (White)", "Phoenix Sphere (Gold)", "Phoenix Band", "Quiet Small Sphere", "Fan Mine", "Crossing Fans", "Radial Fan", "Arch", "Vertical Arch", "Fan Arch", "Trailing Arch", "Niagara", "Changing Chrysanthemum A", "Changing Chrysanthemum B", "Changing Chrysanthemum C", "Changing Chrysanthemum D", "Changing Chrysanthemum E", "Changing Chrysanthemum F", "Changing Chrysanthemum G", "9 Chrysanthemums (Grid)", "9 Pointillist Chrysanthemums (Collage)", "Snowflake", "Palm A", "Gampuku Shakudama A", "Gampuku Shakudama B", "Gampuku Shakudama C", "Gampuku Shakudama D", "Gampuku Shakudama E", "Gampuku Shakudama F", "Gampuku Shakudama G", "Gampuku Shakudama H", "Gampuku Shakudama I", "Trailing Fan Arch", "Heart Outline", "Heart Willow", "Heart Diamond", "Star Outline", "Star Willow", "Star Diamond", "Six-core Peony", "Peony Willow", "Gradient Peony", "Rotating Peony", "Cored Eight-way Changing Chrysanthemum", "Senrin Chrysanthemum", "Marigold", "Cosmos", "Snowdrop (Yukiwariso)", "Bush Clover", "Hydrangea", "Red Spider Lily", "Forget-me-not", "Anemone (Nirinso)", "Sanjaku-dama Colourful Small-burst Swarm", "Sanjaku-dama Red Small Bursts", "Trailing Fan Arch (Silver)", "Palm Set of 3 (Silver)", "Ring", "Earth (Triple Ring)", "Smile", "Silver Strobe Chrysanthemum", "Crackle", "Nishiki Kamuro with Coloured Tips", "Fireflies", "Cube", "Pearl Chrysanthemum (Red / Blue)", "Changing Umbrella", "Orange Tufts (Set of 10)", "Red-tail Sanjaku-dama", "Silver Kamuro with Coloured Core", "Small-burst Willow", "Small-burst Chrysanthemum", "Small-burst Willow (Vivid)", "Small-burst Chrysanthemum (Vivid)", "Bowl Willow with Chrysanthemum Core", "Trailing Fan Arch (Pale Gradation)", "Trailing Fan Arch (7 Colours)", "Bowl Willow with Chrysanthemum Core (Large)", "Colour-dotted Peony", "Radial Fan (7 Single Colours)", "Small-burst Willow (Silver / Green)", "Small-burst Chrysanthemum (Silver / Green)", "Star Outline (Silver / Light Blue / Violet-blue / Blue)", "Star Willow (Silver / Light Blue / Violet-blue / Blue)", "Star Diamond (Silver / Light Blue / Violet-blue / Blue)", "Snowflake (White / Light Blue / Violet-blue / Blue)", "Ice Flower (White / Light Blue / Violet-blue / Blue)", "Chrysanthemum, Willow & Peony (Violet-blue)", "Small-burst Willow (Light Blue / Violet-blue)", "Small-burst Chrysanthemum (Light Blue / Violet-blue)", "Fan Arch (Violet-blue / Blue)", "Trailing Fan Arch (Light Blue / Violet-blue / Blue)", "Arch (Violet-blue / Blue)", "Vertical Arch (Violet-blue / Blue)", "Fan Arch (Red / Pink / Purple)", "Trailing Fan Arch (Red / Pink / Purple)", "Arch (Red / Pink / Purple)", "Vertical Arch (Red)", "Butterfly Shell (Red / Pink)", "Ring (Red / Pink / Purple / Blue / Light Blue / Silver)", "Mirror Shell (Half Red, Half Blue)", "Heart Outline (Red / Blue / Pink / Purple, Same Size)", "Heart Willow (Red / Blue / Purple, Same Size)", "Sunflower (Yellow / Orange / Yellow-green)", "Fan Arch (Yellow / Orange / Yellow-green)", "Trailing Fan Arch (Yellow / Orange / Yellow-green)", "Arch (Yellow / Orange / Yellow-green)", "Radial Fan (Yellow / Orange / Yellow-green)", "Fan Mine (Yellow / Orange / Yellow-green)", "Small-burst Willow (Yellow / Yellow-green)", "Small-burst Chrysanthemum (Yellow / Yellow-green)", "Chrysanthemum, Willow, Peony & Shakudama (Yellow-green)"], "words": [["開花高度", "Burst height"], ["到達高さ", "Height"], ["赤 幅約", "red: width approx. "], ["青 幅約", "blue: width approx. "], ["青紫 幅約", "violet-blue: width approx. "], ["ピンク 幅約", "pink: width approx. "], ["開花時の大きさ", "Burst size"], ["大きさ", "Size"], ["寿命", "Life"], ["直径約", "diameter approx. "], ["幅約", "width approx. "], ["高さ約", "height approx. "], ["約", "approx. "], ["秒", " s"], ["経過", "Elapsed"], ["次 ", "Next "], ["終了（■停止でショーへ戻る）", "Finished (■ Stop to return to the show)"], ["スケジュール ", "Schedule "], ["自動", "Auto"], ["中央", "Center"], ["左", "Left"], ["右", "Right"], ["散らす", "Spread"], ["ランダム", "Random"], ["コントローラ：左スティック 移動／右スティック 見回す／LT・RT 下降・上昇／A 自動／B 一時停止／X ボタン表示／Y 音声", "Controller: Left stick move / Right stick look / LT·RT down·up / A auto / B pause / X controls / Y sound"], ["行", " rows"], ["発", " shells"], ["分", " min "], ["〜", " – "], [" ・ ", " · "], ["／", " / "], ["号数", "Shell size"], ["号", "-gō"]]};
     var LANG = 'ja';
     try { if (localStorage.getItem('hanabi.lang') === 'en') LANG = 'en'; } catch (e) {}
     var I18N_WORDS = I18N.words.slice().sort(function (a, b) { return b[0].length - a[0].length; });
@@ -21365,6 +21466,92 @@ var BW2 = 205, BH2 = 150;
       window.addEventListener('keydown', function (e) {
         if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) apply(!document.body.classList.contains('ui-hidden'));
       });
+    })();
+    /* ============================================================
+       モーション（端末の向きでカメラの向きを変える）
+       ・deviceorientation（ジャイロと加速度を合わせた向き）を使う。iPhone・iPad は、ボタンを押したときに許可を聞く
+       ・入れたときに見ていた方向が基準。そこから端末を動かした分だけ、左右・上下に向きが変わる。傾けても水平線は実際の水平のまま
+       ・ドラッグ・コントローラ・視点のボタンで変わった向きは、そのまま新しい基準になる
+       ・SBS で端末をゴーグルに入れたとき（ほぼ直立のまま2秒）は、実際の水平を基準に切り替える
+       ・写真モードでは、手の小さな揺れでは動かさない（長い露光の光の線を重ねられるように）
+       ============================================================ */
+    var MOTION = (function () {
+      var M = { on: false }, $m = function (id) { return document.getElementById(id); }, btn = $m('motionBtn'), help = $m('moHelp'), DO = window.DeviceOrientationEvent, D = Math.PI / 180;
+      var raw = null, have = false, ready = false, offY = 0, offP = 0, lastY = 0, lastP = 0, was = false, gog = false, upT = 0, rk = 1, hold = null, scr9 = null, t9 = 0, wait9 = 0, note9 = 0, lock = null, want = false;
+      var qd = new THREE.Quaternion(), qs = new THREE.Quaternion(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), eu = new THREE.Euler(), f = new THREE.Vector3(), u = new THREE.Vector3(), r = new THREE.Vector3(), d = new THREE.Vector3(), ZZ = new THREE.Vector3(0, 0, 1);
+      var wrap = function (a) { return Math.atan2(Math.sin(a), Math.cos(a)); }, sm = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      function onOri(e) { if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') return; raw = [e.alpha || 0, e.beta, e.gamma]; }
+      function turn() { return typeof window.orientation === 'number' ? window.orientation : (window.screen && screen.orientation && screen.orientation.angle) || 0; }
+      function show() { btn.setAttribute('aria-pressed', M.on ? 'true' : 'false'); btn.classList.toggle('active', M.on); }
+      function note(id) { clearTimeout(note9); $m('moNote').hidden = id !== 'moNote'; $m('moBack').hidden = id !== 'moBack'; if (id) note9 = setTimeout(function () { note(null); }, id === 'moNote' ? 5000 : 12000); noteFit(); }
+      /* 一時停止中は、同じ場所に「秒数」「写真を撮る」が出る。案内が隠れないよう、その下へずらす */
+      function noteFit() {
+        ['fsNote', 'moNote', 'moBack'].forEach(function (id) {
+          var e = $m(id); if (!e || e.hidden) return; e.style.transform = ''; var r = e.getBoundingClientRect(), low = 0; if (!r.height) return;
+          ['pauseInfo', 'photoOpen'].forEach(function (n) { var b = $m(n), q = b && !b.hidden && b.getBoundingClientRect(); if (q && q.height && q.left < r.right && q.right > r.left && q.top < Math.max(low, r.bottom) + r.height && q.bottom > r.top) low = Math.max(low, q.bottom); });
+          if (low) e.style.transform = 'translateY(' + Math.round((low + 8 - r.top) * e.offsetHeight / r.height) + 'px)';
+        });
+      }
+      setInterval(noteFit, 200);
+      function fail() { $m('moHelpI').hidden = !ios; $m('moHelpO').hidden = ios; help.hidden = false; $m('moHelpX').focus(); }
+      function awake() {      // 触れずに見ていても、画面が消えないように
+        if (!navigator.wakeLock) return; if (!M.on) { if (lock) { try { lock.release(); } catch (e) {} } lock = null; return; }
+        if (lock || document.visibilityState !== 'visible') return; try { navigator.wakeLock.request('screen').then(function (l) { if (!M.on) { l.release(); return; } lock = l; l.addEventListener('release', function () { if (lock === l) lock = null; }); }, function () {}); } catch (e) {}
+      }
+      function go(chase, quiet) {
+        raw = null; have = ready = gog = false; upT = 0; rk = 1; hold = null; window.addEventListener('deviceorientation', onOri);
+        was = chase || camChase; if (camChase) setChase(false); M.on = true; show(); awake(); note(quiet ? null : 'moNote');
+        clearTimeout(wait9); wait9 = setTimeout(function () { if (M.on && !raw) { M.off(true); if (!quiet) fail(); } }, 2500);      // 向きが届かない機器
+      }
+      function start(user, chase) {
+        if (!DO) { if (user) fail(); return; }
+        if (typeof DO.requestPermission !== 'function') { go(chase, !user); return; }
+        var ng = function () { if (user) fail(); else if (!want) { want = true; was = chase; note('moBack'); ['touchend', 'click'].forEach(function (n) { window.addEventListener(n, onTouch, true); }); } };      // 読み直したあと：許可を聞くには、もう一度画面に触れてもらう必要がある
+        /* iPhone・iPad 以外は、断られたと返ってきても、向きが届くかどうかで決める */
+        try { DO.requestPermission().then(function (s) { if (s === 'granted' || !ios) go(chase, !user); else if (user) fail(); }, ng); } catch (e) { ng(); }
+      }
+      function stopWant() { want = false; note(null); ['touchend', 'click'].forEach(function (n) { window.removeEventListener(n, onTouch, true); }); }
+      function onTouch(e) { if (!e.isTrusted || !want) return; var t = e.target; stopWant(); if (t && t.closest && t.closest('#motionBtn')) return; start(true, was); }
+      M.off = function (back) {      // back：自動だったときは、自動に戻す
+        if (!M.on) return; M.on = false; clearTimeout(wait9); window.removeEventListener('deviceorientation', onOri); show(); awake(); note(null); var w = was; was = false; if (back && w && !camChase) setChase(true);
+      };
+      M.step = function () {
+        var now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - t9) / 1000)); t9 = now; if (!M.on || !controls) return;
+        if (camChase) setChase(false); if (autoMode && !camAnim) leveeFree = true;      // 花火を追う動きは止める。土手沿いの移動はそのまま
+        if (!raw || !controls.enabled) { ready = false; return; }      // 写真を仕上げている間は動かさない
+        /* 端末の向き */
+        var a = turn(); eu.set(raw[1] * D, raw[0] * D, -raw[2] * D, 'YXZ'); qd.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(ZZ, -a * D));
+        if (!have || a !== scr9) { qs.copy(qd); have = true; scr9 = a; } else qs.slerp(qd, 1 - Math.exp(-dt / (PHOTO.on ? 0.1 : stereoOn ? 0.02 : 0.045)));
+        f.set(0, 0, -1).applyQuaternion(qs); u.set(0, 1, 0).applyQuaternion(qs); r.set(1, 0, 0).applyQuaternion(qs);
+        /* 左右（方位）・上下・傾きに分ける。真下・真上に近いとき（机に置く・寝転んで見る）は、端末の上の辺の向きから方位を決める */
+        var ap = Math.asin(Math.min(1, Math.abs(f.y))) / D, w = sm((ap - 50) / 25); if (u.y < 0) w = Math.max(w, sm((ap - 35) / 10) * sm(-u.y / 0.3));
+        var fl = Math.hypot(f.x, f.z) || 1, ul = (Math.hypot(u.x, u.z) || 1) * (f.y > 0 ? -1 : 1), hx = f.x / fl * (1 - w) + u.x / ul * w, hz = f.z / fl * (1 - w) + u.z / ul * w, hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+        var dy = Math.atan2(-hx, -hz), dp = Math.atan2(f.y, f.x * hx + f.z * hz), dr = Math.atan2(r.y, u.y) * (1 - w);
+        if (PHOTO.on) {
+          var th = 0.6 * D * PHOTO.slow(); if (!hold) hold = { y: dy, p: dp, mv: false, t: 0 }; var m = Math.hypot(wrap(dy - hold.y), dp - hold.p);
+          if (!hold.mv && m > th) { hold.mv = true; hold.t = 0; } if (hold.mv) { hold.t = m / dt < 4 * D * PHOTO.slow() ? hold.t + dt : 0; hold.y = dy; hold.p = dp; if (hold.t > 0.4) hold.mv = false; } dy = hold.y; dp = hold.p;
+        } else hold = null;
+        /* ゴーグル：SBS で、ほぼ直立のまま2秒たったら、実際の水平を基準にする。視点を切り替えたら、もう一度はじめから */
+        if (!stereoOn || camAnim) { gog = false; upT = 0; } else if (!gog) { upT = Math.abs(dp) < 25 * D && Math.abs(dr) < 30 * D ? upT + dt : 0; if (upT > 2) gog = true; }
+        rk += ((stereoOn && !gog ? 0 : 1) - rk) * (1 - Math.exp(-dt / 0.3));
+        /* いまの向き（ドラッグや視点の移動で変わった分）を基準に取り込む */
+        d.subVectors(controls.target, camera.position); var len = Math.max(30, d.length()), cy = Math.atan2(-d.x, -d.z), cp = Math.asin(Math.max(-1, Math.min(1, d.y / (d.length() || 1))));
+        if (!ready) { ready = true; offY = cy - dy; offP = cp - dp; } else { offY += wrap(cy - lastY); offP += cp - lastP; }
+        if (gog) offP *= Math.exp(-dt / 0.4);
+        var y = dy + offY, p = dp + offP; if (p > 85 * D) p = 85 * D; else if (p < -75 * D) p = -75 * D; if (!gog) offP = p - dp;      // 上下の端まで来たら、基準のほうをずらす（戻したときに、すぐ動き出す）
+        d.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)); controls.target.copy(camera.position).addScaledVector(d, len); camera.quaternion.setFromEuler(eu.set(p, y, dr * rk, 'YXZ')); lastY = y; lastP = p;
+      };
+      M.info = function () { return { on: M.on, raw: raw, yaw: lastY / D, pitch: lastP / D, off: [offY / D, offP / D], gog: gog, was: was, want: want, lock: !!lock }; };
+      $m('moHelpX').addEventListener('click', function () { help.hidden = true; }); help.addEventListener('click', function (e) { if (e.target === help) help.hidden = true; });
+      help.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); help.hidden = true; } });
+      document.addEventListener('visibilitychange', awake);
+      if (DO && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)) { btn.hidden = false; document.body.classList.add('has-mo'); }
+      btn.addEventListener('click', function () { btn.blur(); if (M.on) M.off(true); else start(true, false); });
+      var keep = ''; try { keep = sessionStorage.getItem('hanabi.moKeep') || ''; sessionStorage.removeItem('hanabi.moKeep'); } catch (e) {}
+      if (keep && !btn.hidden) setTimeout(function () { if (!M.on) start(false, keep === '2'); }, 0);
+      var keep0 = window.__keepUi; window.__keepUi = function () { if (keep0) keep0(); try { if (M.on || want) sessionStorage.setItem('hanabi.moKeep', was ? '2' : '1'); else sessionStorage.removeItem('hanabi.moKeep'); } catch (e) {} };
+      return M;
     })();
     (function setupFull() {
       var $f = function (id) { return document.getElementById(id); }, fb = $f('fullBtn'), help = $f('fsHelp'), note = $f('fsNote'), root = document.documentElement;
@@ -21514,7 +21701,7 @@ var BW2 = 205, BH2 = 150;
       var t = controls.target;
       var changed = false;
       var tMin = groundHeightAt(t.x, t.z) + 1.0;
-      if (t.y < tMin && !camPinned()) { t.y = tMin; changed = true; }
+      if (t.y < tMin && !camPinned() && !(MOTION && MOTION.on)) { t.y = tMin; changed = true; }
       var cMin = groundHeightAt(camera.position.x, camera.position.z) + 2.5;
       if (camera.position.y < cMin) { camera.position.y = cMin; changed = true; }
       if (changed) camera.lookAt(t);
@@ -21839,16 +22026,46 @@ var BW2 = 205, BH2 = 150;
        題名を押すと、上空にこのページのQRコード（ドローン花火）（ユーザー要望）
        ・題名「VR長岡大花火大会2026」を押す → 一時停止し、ドローンが川のほうから昇って花火のように開き、回る光の玉になってから、渦を巻いてQRコードに並ぶ（約4.6秒）。もう一度押す → 一時停止を解除し、渦を巻いて中心に集まり、大輪に開いて散る（約2.6秒。どちらもユーザー要望）。
          ⏸ボタンやスペースキーなどで再開したときも消える
-       ・もらった画像と同じ 29×29 マス。明るいマス1つに1機（まわりの余白4マスぶんを含めて937機。点は丸い光の球（ユーザー要望）。大きさと余白は、スマホで撮ったように崩した画像でも、ふつうの四角いQRコードと同じくらい読める範囲で、いちばん小さくした。これより小さいと急に読めなくなる）、暗いマスは夜空のまま。後ろの花火で読めなくならないよう、裏の空を暗くする
+       ・読み取ると、いまの日付・オリジナルモードの、いまの演目・曲が始まる（ユーザー要望）。もらった画像と同じ 29×29 マス。明るいマス1つに1機（まわりの余白4マスぶんを含めて約940機。点は丸い光の球（ユーザー要望）。大きさと余白は、スマホで撮ったように崩した画像でも、ふつうの四角いQRコードと同じくらい読める範囲で、いちばん小さくした。これより小さいと急に読めなくなる）、暗いマスは夜空のまま。後ろの花火で読めなくならないよう、裏の空を暗くする
        ・画面の仕上げ（光のにじみ）のあとに重ねて描く。にじみが暗いマスにかぶって、スマホのカメラで読み取れなくなるのを防ぐため
        ・出ている間は、自動の追尾や土手沿いの移動も止める（一時停止中もカメラは動いているので、そのままだとQRコードが画面の外へ流れる）。手やボタンでは動かせる
        ・置く所：いまのカメラの正面の空。題名・演目名の枠・操作ボタンを避け、できるだけ山や町の明かりより上。カメラを動かすと正面を向いたまま空にとどまり、画面から外れて止まったら、見える所へ飛んでくる
        ============================================================ */
     var QrShow = (function () {
-      var N = 29, Q = 4, W = N + Q * 2, D = 600, GATHER = 4.6, SCATTER = 2.6, R = '1fd5937f 104f5d41 175c865d 175dca5d 17536a5d 10468a41 1fd5557f 00050800 1e575b9d 06359fd1 02ef94f6 1bbcb2d1 0e6dca2c 1a0b72c7 03ea8357 0d265342 0ec4a59a 04a4a9ae 106cb8b4 00094e24 0f6259fc 00139d1f 1fc2575a 1046e718 1748a9f5 175ff2b9 1758ce25 105a652a 1fd707b2'.split(' ').map(function (h) { return parseInt(h, 16); });
+      var N = 29, Q = 4, W = N + Q * 2, D = 600, GATHER = 4.6, SCATTER = 2.6, SITE = 'https://kazz-spec.github.io/nagaoka-hanabi-VR/', R = null, tag9 = '', dots = null;
+      /* いまの演目・曲の目印 */
+      function tag() {
+        if (testMode && !schedMode) return paraOn() || testIdx < 0 ? 'o-' + (PARA_SONGS[paraSong].id + 1) : 'k' + (testIdx + 1);
+        return (SHOW_DAY === '0803' ? '3-' : '2-') + (Math.max(0, actIndexAt(T)) + 1);
+      }
+      /* QRコードを作る（型番3＝29×29マス、誤り訂正L、8ビット文字、53文字まで）。返すのは行ごとの29ビット（左が上の位、1＝暗いマス） */
+      function make(text) {
+        var B = [], put = function (v, n) { while (n--) B.push((v >> n) & 1); }, i, j, r, c, m, X = [], L = [], a = 1; put(4, 4); put(text.length, 8); for (i = 0; i < text.length; i++) put(text.charCodeAt(i), 8); put(0, Math.min(4, 440 - B.length)); while (B.length % 8) B.push(0);
+        var C = []; for (i = 0; i < B.length; i += 8) C.push(parseInt(B.slice(i, i + 8).join(''), 2)); for (i = 0; C.length < 55; i++) C.push(i % 2 ? 17 : 236);
+        for (i = 0; i < 255; i++) { X[i] = a; L[a] = i; a <<= 1; if (a > 255) a ^= 285; } var mul = function (p, q) { return p && q ? X[(L[p] + L[q]) % 255] : 0; }, G = [1]; for (i = 0; i < 15; i++) { var H = G.concat(0); for (j = 0; j < G.length; j++) H[j + 1] ^= mul(G[j], X[i]); G = H; }
+        var E = C.concat(new Array(15).fill(0)); for (i = 0; i < 55; i++) { var f = E[i]; for (j = 0; j < 16; j++) E[i + j] ^= mul(G[j], f); } C = C.concat(E.slice(55));
+        var M = [], F = []; for (r = 0; r < N; r++) { M.push(new Array(N).fill(0)); F.push(new Array(N).fill(0)); } var fix = function (r, c, v) { if (r >= 0 && c >= 0 && r < N && c < N) { M[r][c] = v ? 1 : 0; F[r][c] = 1; } };
+        for (i = 0; i < N; i++) { fix(6, i, i % 2 === 0); fix(i, 6, i % 2 === 0); }
+        [[3, 3], [3, N - 4], [N - 4, 3]].forEach(function (p) { for (i = -4; i <= 4; i++) for (j = -4; j <= 4; j++) { m = Math.max(Math.abs(i), Math.abs(j)); fix(p[0] + i, p[1] + j, m !== 2 && m !== 4); } });
+        for (i = -2; i <= 2; i++) for (j = -2; j <= 2; j++) fix(22 + i, 22 + j, Math.max(Math.abs(i), Math.abs(j)) !== 1);
+        var form = function (k) { var d = 8 | k, e = d << 10; for (i = 4; i >= 0; i--) if (e >> (10 + i) & 1) e ^= 1335 << i; e = (d << 10 | e) ^ 21522; for (i = 0; i < 15; i++) { var v = e >> i & 1; fix(i < 6 ? i : i < 8 ? i + 1 : N - 15 + i, 8, v); fix(8, i < 8 ? N - 1 - i : i < 9 ? 7 : 14 - i, v); } fix(N - 8, 8, 1); }; form(0);
+        var n = 0, up = true; for (c = N - 1; c > 0; c -= 2) { if (c === 6) c--; for (i = 0; i < N; i++) for (j = 0; j < 2; j++) { r = up ? N - 1 - i : i; if (!F[r][c - j]) { M[r][c - j] = n < 560 ? C[n >> 3] >> (7 - n % 8) & 1 : 0; n++; } } up = !up; }
+        var K = [function (r, c) { return (r + c) % 2; }, function (r) { return r % 2; }, function (r, c) { return c % 3; }, function (r, c) { return (r + c) % 3; }, function (r, c) { return ((r >> 1) + (c / 3 | 0)) % 2; }, function (r, c) { return r * c % 2 + r * c % 3; }, function (r, c) { return (r * c % 2 + r * c % 3) % 2; }, function (r, c) { return ((r + c) % 2 + r * c % 3) % 2; }];
+        var flip = function (k) { for (r = 0; r < N; r++) for (c = 0; c < N; c++) if (!F[r][c] && !K[k](r, c)) M[r][c] ^= 1; }, best = -1, low = 1e9;
+        var score = function () {
+          var s = 0, d = 0, t, u; for (t = 0; t < 2; t++) for (r = 0; r < N; r++) { var run = 0, z = ''; for (c = 0; c < N; c++) { var v = t ? M[c][r] : M[r][c]; z += v; if (c && v === u) { run++; if (run === 5) s += 3; else if (run > 5) s++; } else run = 1; u = v; } for (c = 0; c < N - 10; c++) { var w = z.substr(c, 11); if (w === '10111010000' || w === '00001011101') s += 40; } }
+          for (r = 0; r < N; r++) for (c = 0; c < N; c++) { d += M[r][c]; if (r && c && M[r][c] === M[r - 1][c] && M[r][c] === M[r][c - 1] && M[r][c] === M[r - 1][c - 1]) s += 3; } return s + Math.floor(Math.abs(d * 20 - N * N * 10) / (N * N)) * 10; };
+        for (var k = 0; k < 8; k++) { form(k); flip(k); var s = score(); if (s < low) { low = s; best = k; } flip(k); } form(best); flip(best);
+        return M.map(function (q) { return parseInt(q.join(''), 2); });
+      }
       var on = false, k = 0, last = 0, sc = null, grp, mat, pan, cur = null, goal = null, still = 0, flew = false, lp = new THREE.Vector3(), lq = new THREE.Quaternion(), lw = '', h1 = document.querySelector('body > .hud-top .title-block h1');
       function build() {
-        sc = new THREE.Scene(); grp = new THREE.Group(); sc.add(grp);
+        sc = new THREE.Scene(); grp = new THREE.Group(); sc.add(grp); shader(); dots = new THREE.Mesh(shape(), mat); dots.frustumCulled = pan.frustumCulled = false; pan.renderOrder = 0; dots.renderOrder = 1; grp.add(pan); grp.add(dots);
+      }
+      function fresh() {      // 演目・曲が変わっていたら、QRコードを作り直す
+        var t = tag(); if (t === tag9) return; tag9 = t; R = make(SITE + '#' + t); if (dots) { dots.geometry.dispose(); dots.geometry = shape(); }
+      }
+      function shape() {
         var H = [], F = [], C = [], K = [], I = [], n = 0, s = 7, rnd = function () { s = (s * 16807) % 2147483647; return s / 2147483647; };
         for (var r = -Q; r < N + Q; r++) for (var c = -Q; c < N + Q; c++) {
           if (r >= 0 && r < N && c >= 0 && c < N && (R[r] >> (N - 1 - c)) & 1) continue;      // 暗いマスには飛ばさない
@@ -21856,7 +22073,9 @@ var BW2 = 205, BH2 = 150;
           for (var q = 0; q < 4; q++) { H.push(x, y, 0); F.push(fx, fy, fz); C.push(q & 1 ? 1 : -1, q & 2 ? 1 : -1); K.push(d, t); }
           I.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); n += 4;
         }
-        var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(H, 3)); g.setAttribute('aFrom', new THREE.Float32BufferAttribute(F, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 2)); g.setIndex(I);
+        var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(H, 3)); g.setAttribute('aFrom', new THREE.Float32BufferAttribute(F, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 2)); g.setIndex(I); return g;
+      }
+      function shader() {
         mat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uS: { value: 0.56 }, uP: { value: 0 }, uOut: { value: 0 }, uT: { value: 0 } },
           vertexShader: 'attribute vec3 aFrom; attribute vec2 aC, aK; uniform float uP, uOut, uT, uS; varying vec2 vC; varying vec4 vCol;\n' +
             'float e(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); } vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }\n' +
@@ -21877,7 +22096,6 @@ var BW2 = 205, BH2 = 150;
           fragmentShader: 'varying vec2 vC; varying vec4 vCol; void main() { float d = length(vC); if (d >= 1.0) discard; float z = sqrt(1.0 - d * d); gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), 0.55 * smoothstep(0.55, 1.0, z)) * (0.62 + 0.38 * z), vCol.a * min(1.0, (1.0 - d) / 0.14)); }' });      // 丸い光の球：中心が明るく、ふちへ向かって暗くなる
         pan = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 1.16), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uA: { value: 0 } }, vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
           fragmentShader: 'uniform float uA; varying vec2 vP; void main() { vec2 q = max(abs(vP) - 0.47, 0.0); gl_FragColor = vec4(0.012, 0.020, 0.045, uA * (1.0 - smoothstep(0.02, 0.105, length(q)))); }' }));
-        var m = new THREE.Mesh(g, mat); m.frustumCulled = pan.frustumCulled = false; pan.renderOrder = 0; m.renderOrder = 1; grp.add(pan); grp.add(m);
       }
       function box(e) {      // 画面の部品の位置（SBS では右目の画面の中の位置に直す）
         if (!e || !e.getClientRects().length) return null; var g = e.getBoundingClientRect(), hw = viewW() / 2, z = stereoMode === 2 ? 2 : 1, x0 = stereoMode ? hw : 0; return { l: (g.left - x0) * z, r: (g.right - x0) * z, t: g.top, b: g.bottom };
@@ -21903,20 +22121,20 @@ var BW2 = 205, BH2 = 150;
       }
       function set(v) { on = v; if (h1) { h1.classList.toggle('qr', v); h1.setAttribute('aria-pressed', v ? 'true' : 'false'); } }
       function open() {
-        if (!sc) build(); camera.updateMatrixWorld(); goal = null; if (k <= 0 || !cur) { cur = place(); k = 0; } mat.uniforms.uOut.value = 0; last = performance.now(); still = 0; flew = !!camAnim; set(true);
+        fresh(); if (!sc) build(); camera.updateMatrixWorld(); goal = null; if (k <= 0 || !cur) { cur = place(); k = 0; } mat.uniforms.uOut.value = 0; last = performance.now(); still = 0; flew = !!camAnim; set(true);
         if (progPanel.classList.contains('open') && viewW() < 700) progToggle(false);      // スマホでは演目リストが重なるので閉じる
         var hi = document.getElementById('hint'); if (hi) hi.classList.add('gone');      // 開いた直後だけ出る操作の説明が重なるので消す
       }
       function toggle() { if (renderer.xr.isPresenting || PHOTO.on) return; if (on) { set(false); if (!playing) togglePlay(); } else { if (playing) togglePlay(); open(); } }
       function update() {
         if (!on && k <= 0) return; var now = performance.now(), dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
-        if (on && (playing || renderer.xr.isPresenting)) set(false);
+        if (on && (playing || renderer.xr.isPresenting)) set(false); if (on) fresh();
         if (on) { mat.uniforms.uOut.value = Math.max(0, mat.uniforms.uOut.value - dt / 0.9); k = Math.min(1, k + dt / GATHER); }
         else { mat.uniforms.uOut.value = Math.min(1, mat.uniforms.uOut.value + dt / SCATTER); if (mat.uniforms.uOut.value >= 1) { k = 0; mat.uniforms.uOut.value = 0; cur = goal = null; return; } }
         mat.uniforms.uP.value = k; mat.uniforms.uT.value = now / 1000; pan.material.uniforms.uA.value = 0.93 * Math.max(0, Math.min(1, (k - 0.55) / 0.3)) * Math.max(0, 1 - mat.uniforms.uOut.value * 3.2);
         camera.updateMatrixWorld();
         if (on && !PHOTO.on) {      // 画面の大きさが変わった・カメラが別の所へ移ったとき
-          var key = viewW() + ',' + viewH() + ',' + stereoMode, mv = lp.distanceToSquared(camera.position) > 0.01 || Math.abs(lq.dot(camera.quaternion)) < 0.9999995; if (key !== lw) { if (lw && k > 0.05) goal = place(); lw = key; }
+          var key = viewW() + ',' + viewH() + ',' + stereoMode, mv = lp.distanceToSquared(camera.position) > 0.01 || Math.abs(lq.dot(camera.quaternion)) < (MOTION.on ? 0.99996 : 0.9999995); if (key !== lw) { if (lw && k > 0.05) goal = place(); lw = key; }
           still = mv ? 0 : still + dt; if (mv) { lp.copy(camera.position); lq.copy(camera.quaternion); } if (camAnim) flew = true; if (still > 0.35 && !goal && (flew || !seen())) { goal = place(); flew = false; }      // flew＝場所のボタンでカメラが移った
           if (goal) { var c = 1 - Math.exp(-dt * 5); cur.p.lerp(goal.p, c); cur.s += (goal.s - cur.s) * c; if (cur.p.distanceTo(goal.p) < 0.5 && Math.abs(cur.s - goal.s) < 0.3) { cur = goal; goal = null; } if (mv && goal) goal = place(); }
         }
@@ -21929,7 +22147,7 @@ var BW2 = 205, BH2 = 150;
         h1.addEventListener('click', function () { toggle(); h1.blur(); });
         h1.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
       }
-      return { mat: function () { return mat; }, toggle: toggle, update: update, draw: draw, get on() { return on; }, get k() { return k; }, get place() { return cur; } };
+      return { mat: function () { return mat; }, get url() { return SITE + '#' + (tag9 || tag()); }, make: make, rows: function () { return R; }, toggle: toggle, update: update, draw: draw, get on() { return on; }, get k() { return k; }, get place() { return cur; } };
     })();
 
     function animate() {
@@ -21979,7 +22197,7 @@ var BW2 = 205, BH2 = 150;
            テスト終了時は resetShow で復帰した T から再計算される */
         var duskRaw = testMode ? 0 : Math.max(0, Math.min(1, 1 - T / 360));
         var dusk = duskRaw * duskRaw * (3 - 2 * duskRaw);
-        skyMat.uniforms.uDusk.value = dusk;
+        skyMat.uniforms.uDusk.value = dusk; bldgMat.uniforms.uAmb.value = 0.085 + 0.065 * dusk;
         scene.fog.color.copy(FOG_NIGHT).lerp(FOG_DUSK, dusk);
         var starA = 1 - 0.85 * dusk;
         for (var si = 0; si < starMats.length; si++) starMats[si].uniforms.uStarAlpha.value = starA;
@@ -22031,6 +22249,7 @@ var BW2 = 205, BH2 = 150;
         }
         camPin(dt);      // 土手沿い・マス席・橋の上・自動：位置は動かさず、向きだけを変える
         clampCameraAboveGround();
+        MOTION.step();      // 端末の向き：場所と向きが決まったあとに重ねる
         }
         PHOTO.frame();
         refreshCaption();
@@ -22061,6 +22280,14 @@ var BW2 = 205, BH2 = 150;
     camera.position.set(AUTO_START_X, AUTO_CAM_Y, autoPathZ(AUTO_START_X, AUTO_BANK));
     if (controls) controls.target.set(LX(675), 185, riverCenterZ(LX(675)) - 330);
     if (CAM_KEEP) { camChase = !!CAM_KEEP.c; goView(CAM_KEEP.s); if (camAnim) stepCamAnim(99); } else goView('auto');      // 引き継いだ場所には、移動を見せずに最初からいる
+    (function () {
+      var g = window.__qrGo; if (!g) return;
+      if (g[0] === '2' || g[0] === '3') { if (ACTS[g[1] - 1]) resetShow(ACTS[g[1] - 1].start + 0.05); return; }
+      enterTestMode(); if (camAnim) stepCamAnim(99);
+      if (g[0] === 'k') { if (TEST_CATALOG[g[1] - 1]) { paraMode = false; launchTestItem(g[1] - 1); } return; }
+      var k = PARA_SONGS.findIndex(function (s) { return s.id === g[1] - 1; }); if (k > 0) paraStart(k);
+    })();
+    window.addEventListener('hashchange', function () { if (/^#(?:[23o]-\d{1,2}|k\d{1,3})(?:&|$)/.test(location.hash)) location.reload(); });      // 開いたままの画面で読み取ったとき
     renderer.setAnimationLoop(animate);   // XR 中もヘッドセットの描画タイミングで回る（通常時は requestAnimationFrame と同じ）
     </script>
   </body>
