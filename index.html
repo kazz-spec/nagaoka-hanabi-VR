@@ -574,9 +574,16 @@
        花火は全て GPU パーティクル（頂点シェーダで弾道計算）。
        ============================================================ */
     var errBox = document.getElementById('errBox');
+    var errLog = window.__errLog = [];
+    function errShow(ja, en, more) { errBox.style.display = 'block'; errBox.textContent = (typeof LANG !== 'undefined' && LANG === 'en' ? en : ja) + (more || ''); }
+    errBox.addEventListener('click', function () { errBox.style.display = 'none'; });
     window.addEventListener('error', function (e) {
-      errBox.style.display = 'block';
-      errBox.textContent = 'エラーが発生しました: ' + (e.message || e.type);
+      if (errLog.length < 20) errLog.push([e.message || e.type, e.filename || '', e.lineno || 0]);
+      if (!e.error && !e.filename && !e.lineno) {
+        setTimeout(function () { if (!document.hidden && typeof lastNow === 'number' && performance.now() - lastNow > 2500) errShow('画面が止まりました。ページを読み込み直してください。', 'The picture has stopped. Please reload the page.'); }, 4000);
+        return;
+      }
+      errShow('エラーが発生しました: ', 'An error occurred: ', (e.message || e.type) + (e.lineno ? ' (' + e.lineno + ')' : ''));
     });
 
     var MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || window.innerWidth < 760;
@@ -3135,7 +3142,10 @@
         loadSamples();
         return true;
       }
+      function route(on) { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch (e) {} }      // iPhone：消音モードでも鳴らす。音声 OFF のときは、ほかのアプリの音を止めない
+      function hold(h) { if (!ctx || !enabled) return; try { if (h) ctx.suspend(); else ctx.resume(); } catch (e) {} }
       function setEnabled(on) {
+        route(on);
         if (on) { if (!ensure()) return false; ctx.resume(); enabled = true; }
         else { enabled = false; if (ctx) ctx.suspend(); }
         return enabled;
@@ -3470,7 +3480,7 @@
         var sp = spatial(bq[0], bq[1], bq[2]);
         pops(ctx.currentTime + sp.delay, sp.pan, sp.gain * 0.26, 0.5, 7);
       }
-      return { setEnabled: setEnabled, isOn: isOn, boom: boom, launch: launch, fan: fan, niagaraTick: niagaraTick, update: update,
+      return { setEnabled: setEnabled, isOn: isOn, hold: hold, boom: boom, launch: launch, fan: fan, niagaraTick: niagaraTick, update: update,
                ctxRef: function () { return ctx; }, masterRef: function () { return master; },
                synthBoom: synthBoom, boomClasses: BOOM_CLASSES };   // synthBoom は検証・書き出し用
     })();
@@ -20690,6 +20700,11 @@ var BW2 = 205, BH2 = 150;
         if (hintEl && hintEl.dataset.snd) hintEl.classList.remove('gone');   // 音が出るまで案内を残す
       }, 250);
     }, 200);
+    (function keepSound() {
+      function again() { if (soundBtn.getAttribute('aria-pressed') === 'true' && !Audio3D.isOn()) Audio3D.setEnabled(true); }
+      ['touchend', 'click', 'keydown'].forEach(function (n) { window.addEventListener(n, again, { capture: true, passive: true }); });
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.addEventListener('visibilitychange', function () { Audio3D.hold(document.hidden); });
+    })();
     document.getElementById('restartBtn').addEventListener('click', function () { if (paraOn()) { paraStart(); if (!playing) togglePlay(); return; } if (testMode && testShell && !schedMode) { shellGo(0); return; } resetShow(0); goView('auto'); });   // 最初から再生＝ショー開始なので、カメラも開始時の「自動」に戻す
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Space' && (e.target === document.body)) { e.preventDefault(); togglePlay(); }
