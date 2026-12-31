@@ -20645,14 +20645,14 @@ var BW2 = 205, BH2 = 150;
     var GP_VIEWS = ['wide', 'seat', 'levee', 'bridge', 'ote'];
     function gpBtn(gp, i) { var b = gp.buttons[i]; return !!(b && (b.pressed || b.value > 0.5)); }
     function gpDead(v) { return Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85; }
-    function gpRead() {
+    function gpRead(only) {      // only：標準配置のものだけ（VR・AR）
       if (!navigator.getGamepads) return null;
       var pads = null, L = [], i, j; try { pads = navigator.getGamepads(); } catch (e) { return null; }
       /* つながっている全部のコントローラをまとめて1台として扱う。キーボードやマウスなど別の機器がゲームパッドとして先に登録されている PC では、
          最初の1台だけを見ると Xbox コントローラが反応しなかった（ユーザー報告）。標準配置のものがあれば、それだけを使う */
       for (i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected !== false) L.push(pads[i]);
       var std = L.filter(function (g) { return g.mapping === 'standard'; }); if (std.length) L = std; else L = L.filter(function (g) { return g.axes.length >= 4 && g.buttons.length >= 8; });
-      if (!L.length) return null;
+      if (!L.length || (only && !std.length)) return null;
       var gp = L[0]; if (L.length > 1) { gp = { axes: [0, 0, 0, 0], buttons: [] }; for (i = 0; i < L.length; i++) { for (j = 0; j < 4; j++) if (Math.abs(L[i].axes[j] || 0) > Math.abs(gp.axes[j])) gp.axes[j] = L[i].axes[j]; for (j = 0; j < L[i].buttons.length; j++) { var bv = L[i].buttons[j], b0 = gp.buttons[j]; gp.buttons[j] = { pressed: !!(bv.pressed || (b0 && b0.pressed)), value: Math.max(bv.value || 0, b0 ? b0.value : 0) }; } } }
       return gp;
     }
@@ -21833,9 +21833,11 @@ var BW2 = 205, BH2 = 150;
     /* ============================================================
        VR・AR の最中の操作（XREAL AURA など、手や Bluetooth のコントローラで使う機器のため）
        ・空中のメニュー：指をつまむ（Quest はトリガー）と、顔の正面のやや下に出る。指さして、つまむと押せる。
-         何も指さずにつまむか、10秒ほど触れないと消える
-       ・手：左手でつまんだまま動かす＝動かした方向へ移動／右手でつまんだまま動かす＝左右で向き（約1秒ごとに30°ずつ）・上下で高さ。
-         大きく動かすほど速い。メニューの上でつまんだときは動かない
+         何も指さずにつまむか、10秒ほど触れないと消える。狙いが0.2秒ほど定まったボタンだけを押せる
+         （つまむ瞬間に狙いが少しずれても、直前に定まっていたボタンになる）。つまんだまま大きく外して離すと、取り消し
+       ・手での移動：初期設定は OFF。指が軽く触れただけで場所や向きが変わってしまうため（XREAL AURA の実機での報告）、メニューの
+         「手で移動」を ON にしたときだけ働く。左手でつまんだまま動かす＝動かした方向へ移動／右手でつまんだまま動かす＝左右で向き
+         （約1秒ごとに30°ずつ）・上下で高さ。0.35秒つまんでから、8cm 以上動かすと動き始める。メニューの上でつまんだときは動かない
        ・Bluetooth のコントローラ（標準配置）：左スティック 移動（押しこむと速く）／右スティック左右 向き／LT・RT 下降・上昇／
          A 花火を正面に／B 一時停止／X メニュー／Y 音声／LB・RB 前・次の演目（曲）／十字キー左右 観る場所。
          メニューが出ている間は、十字キーで選ぶ／A 決定／B 閉じる
@@ -21843,9 +21845,11 @@ var BW2 = 205, BH2 = 150;
        ============================================================ */
     var XrUi = (function () {
       var CW = 1240, CH = 826, S = 0.0008, DIST = 1.7, X0 = 30, Y0 = 122, BH = 104, GAP = 16, OP0 = 14, OP1 = 10;
-      var grp = null, panel, cv, g, tex, cur = [], rays = [], ses = null, open = false, left = 0, foc = -1, hot = [], B = [], key = '', tick = 0, PT = [], padOn = false, eye = new THREE.Vector3(0, 1.6, 0), fwd = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3(1, 0, 0), home = new THREE.Vector3(), again = null;
+      var grp = null, panel, cv, g, tex, cur = [], rays = [], ses = null, open = false, left = 0, foc = -1, hot = [], B = [], key = '', tick = 0, PT = [], padOn = false, padLive = false, handMove = false, dwell = [],  eye = new THREE.Vector3(0, 1.6, 0), fwd = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3(1, 0, 0), home = new THREE.Vector3(), again = null;
       var en = function () { return typeof LANG !== 'undefined' && LANG === 'en'; }, L = function (ja, e) { return en() ? e : ja; }, V3 = function () { return new THREE.Vector3(); };
-      function stick(q) { return !q.hand && !!q.gamepad && q.gamepad.axes.length >= 4 && q.gamepad.buttons.length >= 4 && !/hand/.test(String(q.profiles)); }      // スティックのあるコントローラ（Quest など）
+      /* スティックのあるコントローラ（Quest など）だけ true。手の入力は、機器によってはボタンやスティックの値を持ち、手を動かしただけで「A＝次の観る場所」が
+         押されたことになる（XREAL AURA の実機での報告）ので、名前でスティック付きと分かるものに限る */
+      function stick(q) { var n = String(q.profiles); return !q.hand && !!q.gamepad && q.gamepad.axes.length >= 4 && q.gamepad.buttons.length >= 4 && !/hand/.test(n) && /thumbstick|oculus-touch|quest-touch/.test(n); }
       function click(id) { var b = document.getElementById(id); if (b) b.click(); }
       function pressedOn(id) { var b = document.getElementById(id); return !!b && b.getAttribute('aria-pressed') === 'true'; }
       function kind() { return !testMode ? (SHOW_DAY === '0802' ? 0 : 1) : testShell ? 3 : 2; }      // 0＝8月2日 1＝8月3日 2＝オリジナルモード 3＝テストモード
@@ -21880,7 +21884,7 @@ var BW2 = 205, BH2 = 150;
         if (id === 'view') view(n); else if (id === 'go') go(n); else if (id === 'play') togglePlay(); else if (id === 'top') top(); else if (id === 'mode') mode(n);
         else if (id === 'face') face(); else if (id === 'sound') click('soundBtn'); else if (id === 'smoke') click('smokeBtn');
         else if (id === 'dens') { click('densityBtn'); if (xrSaved) xrSaved.mode = densityMode; }
-        else if (id === 'end') { hide(); ses.end(); return; } else if (id === 'close') { hide(); return; }
+        else if (id === 'hand') handMove = !handMove; else if (id === 'end') { hide(); ses.end(); return; } else if (id === 'close') { hide(); return; }
         tick = 0;
       }
       /* ---- メニューの絵 ---- */
@@ -21891,11 +21895,11 @@ var BW2 = 205, BH2 = 150;
           [{ t: '◀ ' + L('前の' + u, 'Prev'), id: 'go', n: -1 }, { t: playing ? L('一時停止', 'Pause') : L('再生', 'Play'), id: 'play', on: !playing }, { t: L('次の' + u, 'Next') + ' ▶', id: 'go', n: 1 }, { t: L('最初から', 'Restart'), id: 'top' }],
           [L('8月2日', 'Aug 2'), L('8月3日', 'Aug 3'), L('オリジナル', 'Original'), L('テスト', 'Test')].map(function (t, i) { return { t: t, id: 'mode', n: i, on: k === i, s: i < 2 && SHOW_DAY !== (i ? '0803' : '0802') ? off : '' }; }),
           [{ t: L('花火を正面に', 'Face fireworks'), id: 'face' }, { t: L('音声 ', 'Sound ') + (pressedOn('soundBtn') ? 'ON' : 'OFF'), id: 'sound', on: pressedOn('soundBtn') }, { t: L('煙 ', 'Smoke ') + (pressedOn('smokeBtn') && !light ? 'ON' : 'OFF'), id: 'smoke', on: pressedOn('smokeBtn') && !light }, { t: light ? L('軽量', 'Light') : L('ノーマル', 'Normal'), id: 'dens', on: true }],
-          [{ t: L((xrMode === 'ar' ? 'AR' : 'VR') + ' を終わる', 'Exit ' + (xrMode === 'ar' ? 'AR' : 'VR')), id: 'end' }, { t: L('メニューを閉じる', 'Close menu'), id: 'close' }]];
+          [{ t: L('手で移動 ', 'Hand move ') + (handMove ? 'ON' : 'OFF'), id: 'hand', on: handMove }, { t: L((xrMode === 'ar' ? 'AR' : 'VR') + ' を終わる', 'Exit ' + (xrMode === 'ar' ? 'AR' : 'VR')), id: 'end' }, { t: L('メニューを閉じる', 'Close menu'), id: 'close' }]];
       }
       function help() {
         var hand = false, ctl = false, i, q; if (ses) for (i = 0; i < ses.inputSources.length; i++) { q = ses.inputSources[i]; if (stick(q)) ctl = true; else hand = true; }
-        var a = ctl && !hand ? L('トリガー：メニューの表示・非表示　左スティック：移動　右スティック：向き・高さ', 'Trigger: menu   Left stick: move   Right stick: turn / height') : L('指をつまむ：メニューの表示・非表示　つまんで動かす：左手＝移動　右手＝向き・高さ', 'Pinch: menu   Pinch and drag: left hand = move, right hand = turn / height');
+        var a = ctl && !hand ? L('トリガー：メニューの表示・非表示　左スティック：移動　右スティック：向き・高さ', 'Trigger: menu   Left stick: move   Right stick: turn / height') : handMove ? L('指をつまむ：メニューの表示・非表示　つまんで動かす：左手＝移動　右手＝向き・高さ', 'Pinch: menu   Pinch and drag: left hand = move, right hand = turn / height') : L('指をつまむ：メニューの表示・非表示　ボタンを指さして、つまむ：決定', 'Pinch: menu   Point at a button and pinch: select');
         return [a, padOn ? L('コントローラ：左スティック 移動　右スティック 向き　LT・RT 下降・上昇　十字キー 選ぶ　A 決定　X メニュー', 'Controller: LS move  RS turn  LT/RT down/up  D-pad select  A OK  X menu') : ''];
       }
       function fit(t, x, y, w, px, bold) { for (; ;) { g.font = (bold ? '700 ' : '500 ') + px + 'px "Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'; if (px <= 16 || g.measureText(t).width <= w) break; px -= 1; } g.fillText(t, x, y); }
@@ -21942,14 +21946,19 @@ var BW2 = 205, BH2 = 150;
       function where(src, fr) { var rs = renderer.xr.getReferenceSpace(), p = null; try { p = fr.getPose(src.targetRaySpace, rs); } catch (e) {} return p; }
       function grip(src, fr, ry) { var p = null; try { p = src.gripSpace && fr.getPose(src.gripSpace, renderer.xr.getReferenceSpace()); } catch (e) {} return p ? new THREE.Vector3(p.transform.position.x, p.transform.position.y, p.transform.position.z) : ry.o.clone(); }
       function down(e) {
-        var src = e.inputSource, p = where(src, e.frame); if (!p) { PT.push({ src: src, h: null, from: null }); return; } var r = ray(p), h = seen() ? hit(r) : null;
-        PT = PT.filter(function (q) { return q.src !== src; }); PT.push({ src: src, h: h, from: h ? null : grip(src, e.frame, r), id: h && h.b >= 0 ? B[h.b] : null, drag: false }); if (h) left = Math.max(left, OP1);
+        var src = e.inputSource, p = where(src, e.frame); if (!p) { PT.push({ src: src, h: null, off: true, t: performance.now() }); return; } var r = ray(p), h = seen() ? hit(r) : null;
+        PT = PT.filter(function (q) { return q.src !== src; }); var w = null, now = performance.now(), n = -1; dwell.forEach(function (q) { if (q.src === src) w = q; });
+        if (h && h.b >= 0 && (src.targetRayMode === 'transient-pointer' || (w && w.b === h.b && now - w.t > 200))) n = h.b; else if (h && w && w.pb >= 0 && now - w.pt < 200) n = w.pb;
+        PT.push({ src: src, h: h, t: now, at: grip(src, e.frame, r), id: n >= 0 ? B[n] : null, drag: false }); if (h) left = Math.max(left, OP1);
       }
       function up(e) {
-        var P = null; PT = PT.filter(function (q) { if (q.src === e.inputSource) { P = q; return false; } return true; }); if (!P || P.drag) return;
-        if (P.id) act(P.id); else if (!P.h) { if (seen()) hide(); else show(OP1); }
+        var P = null; PT = PT.filter(function (q) { if (q.src === e.inputSource) { P = q; return false; } return true; }); if (!P || P.drag || P.off || P.mv) return;
+        if (P.h) { if (P.id && !P.far) act(P.id); return; } if (seen()) hide(); else show(OP1);
       }
-      function curve(v) { var a = Math.max(0, Math.min(1, (Math.abs(v) - 0.035) / 0.17)); return (v < 0 ? -1 : 1) * Math.pow(a, 1.6); }
+      function apart(src, fr) {      // 親指と人さし指の先が離れているか（つまみ終わりが届かない機器のため）。測れないときは null
+        if (!src.hand || !fr.getJointPose) return null; try { var rs = renderer.xr.getReferenceSpace(), a = fr.getJointPose(src.hand.get('thumb-tip'), rs), b = fr.getJointPose(src.hand.get('index-finger-tip'), rs); if (!a || !b) return null; a = a.transform.position; b = b.transform.position; return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)) > 0.05; } catch (e) { return null; }
+      }
+      function curve(v) { var a = Math.max(0, Math.min(1, (Math.abs(v) - 0.06) / 0.16)); return (v < 0 ? -1 : 1) * Math.pow(a, 1.6); }
       function lift(v) { xrRig.position.y = Math.max(0, Math.min(2500, xrRig.position.y + v)); }
       function move(f, s, v) { if (!f && !s) return; xrRig.position.add(fwd.clone().multiplyScalar(f).addScaledVector(side, s).applyQuaternion(xrRig.quaternion).multiplyScalar(v)); }
       function snap(v, w) { if (xrTurnCool > 0) return; turn(v > 0 ? -Math.PI / 6 : Math.PI / 6); xrTurnCool = w; }
@@ -21957,11 +21966,14 @@ var BW2 = 205, BH2 = 150;
         var k = 0, H = [], on = seen();
         for (var i = 0; i < ses.inputSources.length; i++) {
           var src = ses.inputSources[i], p = where(src, fr), P = null; PT.forEach(function (q) { if (q.src === src) P = q; }); if (!p) continue; var r = ray(p);
-          if (P && P.from && !stick(src)) {      // つまんだまま動かす（スティックのあるコントローラでは使わない）
-            var d = grip(src, fr, r).sub(P.from), a = d.dot(fwd), b = d.dot(side); if (!P.drag && d.length() > 0.05) { P.drag = true; if (open) hide(); }
-            if (P.drag) { if (src.handedness === 'left') move(curve(a), curve(b), 60 * dt); else { if (Math.abs(b) > 0.08 && Math.abs(b) > Math.abs(d.y)) snap(b, 0.95); lift(curve(d.y) * 30 * dt); } }
+          if (P && !P.h && !P.off && !stick(src)) {      // つまんだまま動かす（スティックのあるコントローラでは使わない）
+            var gq = grip(src, fr, r), now = performance.now(), ap = apart(src, fr); P.ap = ap ? P.ap || now : 0; if (P.ap && now - P.ap > 200) { P.off = true; continue; }      // 指が離れているのに、つまんだままになっているとき
+            var d = gq.sub(P.at), a = d.dot(fwd), b = d.dot(side); if (d.length() > 0.08) P.mv = true;      // 動かしながらのつまみは、メニューの出し入れに使わない
+            if (handMove && P.mv && !P.drag && now - P.t > 350) { P.drag = true; if (open) hide(); }
+            if (P.drag) { if (src.handedness === 'left') move(curve(a), curve(b), 60 * dt); else { if (Math.abs(b) > 0.1 && Math.abs(b) > Math.abs(d.y)) snap(b, 0.95); lift(curve(d.y) * 30 * dt); } }
           }
-          if (!on || k >= 4 || (P && P.drag)) continue; var h = hit(r); if (h && h.b >= 0) H.push(h.b);
+          if (!on || k >= 4 || (P && P.drag)) continue; var h = hit(r), hb = h ? h.b : -1, w = null; if (hb >= 0) H.push(hb); if (P && P.h && P.h.x !== undefined) P.far = !h || Math.abs(h.x - P.h.x) > 0.17 || Math.abs(h.y - P.h.y) > 0.12;
+          dwell.forEach(function (q) { if (q.src === src) w = q; }); if (!w) dwell.push(w = { src: src, b: -2, t: 0, pb: -1, pt: 0 }); if (!P && w.b !== hb) { var n9 = performance.now(); if (w.b >= 0 && n9 - w.t > 200) { w.pb = w.b; w.pt = n9; } w.b = hb; w.t = n9; }
           cur[k].visible = !!h; if (h) { cur[k].position.set(h.x, h.y, 0.003); cur[k].scale.setScalar(P ? 0.75 : 1); }
           var e = h ? new THREE.Vector3(h.x, h.y, 0).applyQuaternion(panel.quaternion).add(panel.position) : null, at = rays[k].geometry.attributes.position; rays[k].visible = !!h && src.targetRayMode === 'tracked-pointer'; if (rays[k].visible) { at.setXYZ(0, r.o.x, r.o.y, r.o.z); at.setXYZ(1, e.x, e.y, e.z); at.needsUpdate = true; } k++;
         }
@@ -21969,9 +21981,9 @@ var BW2 = 205, BH2 = 150;
       }
       /* ---- Bluetooth のコントローラ ---- */
       function pad(dt) {
-        var gp = gpRead(), E = {}, i, now, b; if (!!gp !== padOn) { padOn = !!gp; tick = 0; } if (!gp) return;
-        for (i = 0; i < 17; i++) { now = gpBtn(gp, i); E[i] = now && !gpPrev[i]; gpPrev[i] = now; }
-        if (E[2]) toggle(); if (E[3]) click('soundBtn'); if (E[4]) go(-1); if (E[5]) go(1);
+        var gp = gpRead(true), E = {}, i, now, b; if (!!gp !== padOn) { padOn = !!gp; tick = 0; } if (!gp) return;
+        for (i = 0; i < 17; i++) { now = gpBtn(gp, i); E[i] = now && !gpPrev[i]; gpPrev[i] = now; if (E[i]) padLive = true; }
+        if (!padLive) return; if (E[2]) toggle(); if (E[3]) click('soundBtn'); if (E[4]) go(-1); if (E[5]) go(1);
         if (open) {
           if (foc < 0 && (E[12] || E[13] || E[14] || E[15])) foc = 5;
           else if (E[14] || E[15]) foc = (foc + (E[15] ? 1 : B.length - 1)) % B.length;
@@ -21987,9 +21999,9 @@ var BW2 = 205, BH2 = 150;
         var fr = renderer.xr.getFrame && renderer.xr.getFrame(), rs = renderer.xr.getReferenceSpace(), vp = null; if (!fr || !rs || !ses) return; try { vp = fr.getViewerPose(rs); } catch (e) {}
         if (vp) { var r = ray(vp); eye.copy(r.o); r.d.y = 0; if (r.d.lengthSq() > 0.04) { fwd.copy(r.d).normalize(); side.set(-fwd.z, 0, fwd.x); } if (left < 0) { left = 0; show(OP0); } }
         hands(dt, fr); pad(dt); if (!open) return;
-        left -= dt; if (left <= 0 && !PT.length) { hide(); return; } tick -= dt; if (tick <= 0) { tick = 0.25; draw(); }
+        left -= dt; if (left <= 0 && !PT.some(function (q) { return !q.off && performance.now() - q.t < 4000; })) { hide(); return; } tick -= dt; if (tick <= 0) { tick = 0.25; draw(); }
       }
-      function begin(s) { ses = s; PT = []; left = -1; home.copy(xrRig.position); s.addEventListener('selectstart', down); s.addEventListener('selectend', up); }      // 入った直後に、使い方を兼ねてメニューを出す（left＝-1）
+      function begin(s) { ses = s; PT = []; dwell = []; padLive = false; handMove = false; left = -1; home.copy(xrRig.position); s.addEventListener('selectstart', down); s.addEventListener('selectend', up); }      // 入った直後に、使い方を兼ねてメニューを出す（left＝-1）
       function ended() {
         hide(); ses = null; PT = []; left = 0; if (!again) return; var d = again; again = null;
         location.hash = 'show=' + d + (/season=\d{4}/.exec(location.hash || '') || []).map(function (q) { return '&' + q; }).join(''); location.reload();
@@ -21998,7 +22010,7 @@ var BW2 = 205, BH2 = 150;
         var m = null; try { m = sessionStorage.getItem('hanabi.xrAgain'); sessionStorage.removeItem('hanabi.xrAgain'); } catch (e) {} var b = m && document.getElementById(m === 'ar' ? 'xrAR' : 'xrVR'); if (!b) return;
         var t = b.textContent; b.textContent = L('もう一度 ', 'Resume ') + t; b.classList.add('on', 'xr-again'); b.addEventListener('click', function f() { b.removeEventListener('click', f); b.textContent = t; b.classList.remove('on', 'xr-again'); });
       }
-      return { step: step, begin: begin, ended: ended, remind: remind, _: function () { return { open: open, S: S, B: B, panel: panel, foc: foc, hot: hot, left: left, eye: eye, fwd: fwd, PT: PT, key: key }; } };
+      return { step: step, stick: stick, begin: begin, ended: ended, remind: remind, _: function () { return { open: open, S: S, B: B, panel: panel, foc: foc, hot: hot, left: left, eye: eye, fwd: fwd, PT: PT, key: key }; } };
     })();
     function xrStep(dt) {
       var xc = renderer.xr.getCamera();
@@ -22013,7 +22025,7 @@ var BW2 = 205, BH2 = 150;
       var fwd = xc.getWorldDirection(new THREE.Vector3()); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
       var right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       for (var k = 0; k < ses.inputSources.length; k++) {
-        var src = ses.inputSources[k], gp = src.gamepad; if (!gp) continue;
+        var src = ses.inputSources[k], gp = src.gamepad; if (!gp || !XrUi.stick(src)) continue;
         var h = src.handedness, ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
         var dz = function (v) { return Math.abs(v) < 0.18 ? 0 : v; };
         var btn = function (i) { var b = gp.buttons[i]; return !!(b && b.pressed); };
