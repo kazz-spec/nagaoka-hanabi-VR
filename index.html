@@ -598,9 +598,11 @@
     var DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.6 : 2.0);
 
     /* ---------------- renderer / scene ---------------- */
-    var renderer;
+    var renderer, xrAttr = [];
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      var gaP = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, ga0 = gaP && gaP.getContextAttributes;
+      if (ga0) gaP.getContextAttributes = function () { var a = ga0.call(this); if (a) xrAttr.push(a); return a; };      // VR・AR の描画先の設定（AR では、にじみ防止を外す）
+      try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } finally { if (ga0) gaP.getContextAttributes = ga0; }
     } catch (e) {
       document.getElementById('nogl').style.display = 'flex';
       throw e;
@@ -2782,6 +2784,7 @@
       }
       for (var i = 0; i < n; i++) fill(SL[i], i);
       if (this.tap) this.tap.push(SL.slice(0, n));
+      if (this === sparkPool && n > 3 && cometOn()) n = Comet.take(this, SL, n);
       if (this === sparkPool && n > 3) shedTails(this, SL, n);
       if (BURST_FIT && this === sparkPool) {   // 開いた位置を中心に、位置・速度・落ち方をまとめて伸び縮みさせる（形はそのまま大きさだけ変わる）
         var F = BURST_FIT, S = F.s, L = F.two ? 1 : F.l, ps = Math.sqrt(S), P = this.pos, V = this.vel;
@@ -2818,11 +2821,12 @@
       SLS.forEach(function (q) { for (var i = 0; i < q.length; i++) { if (k++ % st) continue; var j = q[i], j3 = j * 3, j4 = j * 4, m = Math.max(S.col[j3], S.col[j3 + 1], S.col[j3 + 2]), b = S.birth[j]; if (b < T - 1 || S.fx[j4 + 2] < -3.5) continue;
         var K = S.misc[j4], v = Math.hypot(S.vel[j3], S.vel[j3 + 1], S.vel[j3 + 2]), L = Math.min(4, S.life[j]); D[0] += S.vel[j3]; D[1] += S.vel[j3 + 1]; D[2] += S.vel[j3 + 2]; Dn += v; if (b < T + 0.4) V.push(v * (K > 0.001 ? (1 - Math.exp(-K * L)) / K : L));
         if (b < T + 0.07) { var e = S.size[j] * S.size[j] * S.misc[j4 + 3] * m; fe += e; if (m > 0.05) { for (var h = 0; h < 3; h++) c[h] += e * S.col[j3 + h] / m; w += e; } } } });
+      if (S.tapC) { S.tapC.forEach(function (q) { var m = Math.max(q[7], q[8], q[9]), v = Math.hypot(q[0], q[1], q[2]), K = q[3], L = Math.min(4, q[4]), e = q[6] * m, y; D[0] += q[0]; D[1] += q[1]; D[2] += q[2]; Dn += v; n++; if (q[10] < T + 0.4) for (y = 0; y < Math.max(1, q[5] / st); y++) V.push(v * (K > 0.001 ? (1 - Math.exp(-K * L)) / K : L)); if (q[10] < T + 0.07) { fe += e / st; if (m > 0.05) { for (var h = 0; h < 3; h++) c[h] += e / st * q[7 + h] / m; w += e / st; } } }); S.tapC = null; }
       V.sort(function (a, b) { return a - b; }); return { n: n, dir: Dn > 0 ? Math.hypot(D[0], D[1], D[2]) / Dn : 0, fe: fe * st, R: V.length ? V[Math.floor(V.length * 0.85)] : 0, c: w > 0 ? c.map(function (q) { return q / w; }) : [1, 0.86, 0.6] };
     }
     /* テストモードの玉：開いた直後に読み取り、足りないものだけ光を足す */
     function burstFlash(sh) {
-      var q = typeof shellPosAt === 'function' ? shellPosAt(sh, sh.birth + sh.fuse) : null; sparkPool.tap = []; sh.burst(); var tp = sparkPool.tap; sparkPool.tap = null; if (!q || !tp.length) return;
+      var q = typeof shellPosAt === 'function' ? shellPosAt(sh, sh.birth + sh.fuse) : null; sparkPool.tap = []; sparkPool.tapC = null; sh.burst(); var tp = sparkPool.tap; sparkPool.tap = null; if (!q || !tp.length) return;
       var r = flashRead(tp); if (r.n < 6 || r.R < 6 || !isFinite(r.R)) return; var R = Math.min(300, r.R), f = flashNeed(R, r.fe); if (window.__flashLog) __flashLog.push([r.fe, R, f, r.dir]);
       if (f && r.dir > 0.4) flashGrains([[q.x, q.y, q.z, Math.max(10, Math.min(40, R * 0.18)), 0.8 * f, 0.2, 0, flashMix(r.c)]]);      // 扇・アーチなど一方へ吹き出すもの：筒口だけの小さな光
       else if (f) flashGrains([flashOne(q.x, q.y, q.z, R, f, r.c)]);
@@ -2867,6 +2871,7 @@
       }
     }
     SparkPool.prototype.clear = function () {
+      if (this === sparkPool) Comet.clear();
       this.birth.fill(-1e7);
       this.cursor = 0; this.endAll = -1e9; if (this.bEnd) { this.bEnd.fill(-1e9); this.open = -1; }
       for (var key in this.attrs) this.attrs[key].needsUpdate = true;
@@ -2886,6 +2891,79 @@
 
     var sparkPool = new SparkPool(MOBILE ? 208000 : 448000, 1, { tail: 0.22, smart: true }), Q_BASE = Q;   // 尾（軌跡ストリーク）を0.15→0.22秒に：軌跡コピーの間隔（最大0.16秒）より長くして、尾が点の列に途切れず1本の線につながる
     var shellPool = new SparkPool(300, 1, { tail: 0.10 });
+    /* ============================================================
+       柳系の花火を軽く描く（VR・AR の軽量モードだけ。ユーザー要望「頭玉と尾を一体として表現して」）
+       ふつうの柳は、星1つを「頭の粒＋尾の粒（数個〜数十個）」で描く。ここでは、星1つを1枚の細長い形（先が丸く、尾の先へ細くなるしずく形）で描く。
+       飛び方・色の変わり方・消え方は、ふつうの粒と同じ計算（SPARK_VERT）をそのまま使う。
+       柳系の印（WIL）が付いた開花関数が書き込んだ粒のうち、同じ星の頭と尾のまとまりだけを抜き出して置き換える（芯や、尾の無い粒はそのまま）
+       ============================================================ */
+    var WIL = 0;
+    function wilRun(f, a) { var k = WIL; WIL = 1; try { return f.apply(null, a); } finally { WIL = k; } }
+    function cometOn() { return WIL > 0 && densityMode === 'light' && renderer.xr.isPresenting; }
+    var Comet = (function () {
+      var CAP = 8192, BL = 32, NB = CAP / BL, SZ = { aPos: 3, aVel: 3, aColor: 3, aCol2: 3, aCol3: 3, aColH: 3, aFx: 4, aMisc: 4, aLf: 4, aTl: 2 }, A = {}, at = {}, mesh = null, end = new Float64Array(NB).fill(-1e9), open = -1, openAt = BL, hi = 0;
+      function vert() {
+        var a = SPARK_VERT, i = a.indexOf('  vec4 mv = modelViewMatrix * vec4(pos, 1.0);'), w = a.slice(0, i);
+        ['attribute vec2 aArch;', 'attribute float aBirth;', 'attribute float aLife;', 'attribute float aSize;', 'attribute float aSeed;', 'varying vec2 vGr;', 'varying float vCrisp;', 'varying vec4 vStreak;', 'varying float vHalfS;'].forEach(function (q) { w = w.replace(q, ''); });
+        w = w.replace('void main(){', [
+          'attribute vec3 aPos; attribute vec3 aColH; attribute vec4 aLf; attribute vec2 aTl;',      // aLf＝生まれた時刻・寿命・大きさ・種　aTl＝尾の秒・頭の色が尾と違うか
+          'varying vec4 vC;',      // 頭からの距離・中心線からの距離（頭の半径＝1）・尾のどのあたりか・画面での太さ(px)
+          'vec3 PT(float q){ float k = aMisc.x, d = k > 0.001 ? (1.0 - exp(-k * q)) / k : k < -0.001 ? 0.37477 * (1.0 - exp(-7.04 * q)) + 1.49687 * (1.0 - exp(-0.52875 * q)) : q; vec3 p = aPos + aVel * d; p.y -= 4.9 * aMisc.y * q * q; return p; }',
+          'void main(){ const vec2 aArch = vec2(0.0); float aBirth = aLf.x, aLife0 = aLf.y, aSize = aLf.z, aSeed = aLf.w;'].join('\n'));
+        w = w.replace('float life9 = aLife; float aLife = life9,', 'float aLife = aLife0,').replace('tg9 = 0.0,', 'tg9 = position.x > 2.5 ? 1.0 : position.x > 1.5 ? 0.5 : 0.0,').replace('vec3 pos = position + aVel * dragF;', 'vec3 pos = aPos + aVel * dragF;');
+        return w + [
+          '  srcCol = mix(aColH, vColor, aTl.y > 0.5 ? smoothstep(0.0, 0.5, tg9) : 1.0); vColor = aTl.y > 0.5 && tg9 < 0.4 ? aColH * bright : vColor;',
+          '  vec4 mv = modelViewMatrix * vec4(pos, 1.0); float dist = max(1.0, -mv.z);',
+          '  float hp = aSize * (0.75 + vSeed * 0.5) * (1.0 - 0.35 * age) * uPixelFactor / dist;',
+          '  float R = clamp(hp * 0.95, 1.5, 46.0); vAlpha *= clamp(hp / 1.7, 0.55, 1.0);',
+          '  float T9 = min(aTl.x, tcA); vec4 cH = projectionMatrix * mv, cE = projectionMatrix * modelViewMatrix * vec4(PT(max(tcA - T9, 0.0)), 1.0);',
+          '  vec2 hv = uViewport * 0.5; float L = max(length((cH.xy / max(cH.w, 0.001) - cE.xy / max(cE.w, 0.001)) * hv), 0.01);',
+          '  float s = position.x < 1.5 ? (position.x < 0.5 ? 0.0 : min(1.3 * R / L, 0.45)) : position.x < 2.5 ? 0.62 : 1.0;',      // 4段：頭の先／頭のうしろ／尾の中ほど／尾の先
+          '  float q0 = max(tcA - T9 * s, 0.0), dq = max(0.03, T9 * 0.12);',
+          '  vec4 c = projectionMatrix * modelViewMatrix * vec4(PT(q0), 1.0), a9 = projectionMatrix * modelViewMatrix * vec4(PT(q0 + dq), 1.0), b9 = projectionMatrix * modelViewMatrix * vec4(PT(max(q0 - dq, 0.0)), 1.0);',
+          '  vec2 dv = (a9.xy / max(a9.w, 0.001) - b9.xy / max(b9.w, 0.001)) * hv; float dl = length(dv); vec2 D = dl > 0.05 ? dv / dl : vec2(0.0, -1.0);',
+          '  float wd = position.x < 1.5 ? 1.0 : position.x < 2.5 ? 0.66 : 0.30; wd = max(wd, 1.3 / R);',
+          '  vec2 of = vec2(-D.y, D.x) * position.y * wd * R + (position.x < 0.5 ? D * R : vec2(0.0));',
+          '  vC = vec4(position.x < 0.5 ? 1.0 : -s * L / R, position.y * wd, s, R);',
+          '  gl_Position = c; gl_Position.xy += of / hv * c.w; if (valid < 0.5 || c.w < 0.5) gl_Position = vec4(0.0, 0.0, -3.0, 1.0);',
+          '}'].join('\n');
+      }
+      var FR = ['varying vec3 vColor; varying float vAlpha; varying vec4 vC;',
+        'void main(){ float x = max(vC.x, 0.0) + min(vC.x + 0.25, 0.0) * 0.55, h = exp(-(x * x + vC.y * vC.y) * 3.6), s = clamp(vC.z, 0.0, 1.0), w = max(0.56 * pow(1.0 - s, 0.8) + 0.06, 0.75 / vC.w);',      // h＝頭の丸い光、b＝頭の幅から細くなっていく尾
+        '  float q = vC.y / w, b = exp(-q * q * 1.7) * pow(1.0 - s, 0.95) * (vC.x > 0.0 ? h : 1.0), a = min(h * 0.95 + b * 0.90, 1.0); if (a < 0.01) discard;',
+        '  vec3 c = mix(vColor, vColor * vec3(1.08, 0.86, 0.66), s * 0.45) * (1.0 + 1.5 * h * h + 0.25 * b); gl_FragColor = vec4(c, a * vAlpha); }'].join('\n');
+      function make() {
+        var g = new THREE.InstancedBufferGeometry(), P = [], I = [], i, k; for (i = 0; i < 4; i++) P.push(i, -1, 0, i, 1, 0); for (i = 0; i < 3; i++) I.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+        for (k in SZ) { A[k] = new Float32Array(CAP * SZ[k]); at[k] = new THREE.InstancedBufferAttribute(A[k], SZ[k]); at[k].setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at[k]); }
+        for (i = 0; i < CAP; i++) A.aLf[4 * i] = -1e7; var u = sparkPool.mats[0].uniforms, U = {}; for (k in u) U[k] = u[k];      // 時刻・画素の数は、ふつうの粒と同じものを使う
+        mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vert(), fragmentShader: FR, uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); mesh.frustumCulled = false; mesh.renderOrder = 6; g.instanceCount = 0; mesh.visible = false; scene.add(mesh);
+        mesh.onBeforeRender = function () { while (hi > 0 && end[hi - 1] <= T) hi--; g.instanceCount = hi * BL; };
+      }
+      function slot(e) { if (open < 0 || openAt >= BL) { for (open = 0; open < NB && end[open] > T; open++); if (open >= NB) { open = -1; return -1; } openAt = 0; end[open] = -1e9; for (var i = 0; i < BL; i++) A.aLf[4 * (open * BL + i)] = -1e7; hi = max2(hi, open + 1); } end[open] = max2(end[open], e); return open * BL + openAt++; }
+      function max2(a, b) { return a > b ? a : b; }
+      /* 書き込んだばかりの粒の並び SL から、柳の星（頭＋尾）を抜き出す。残った粒の数を返す */
+      function take(S, SL, n) {
+        if (!mesh) make(); var P = S.pos, V = S.vel, B = S.birth, Lf = S.life, F = S.fx, M = S.misc, X = S.attrs, i = 0, w = 0, k, v, z, a, j, lo = 1e9, up = -1, H = [];
+        function keep(q) { if (SL[w] !== q) for (k in X) { a = X[k].array; z = X[k].itemSize; for (v = 0; v < z; v++) a[SL[w] * z + v] = a[q * z + v]; } w++; }
+        while (i < n) {
+          var h = SL[i], h3 = h * 3, e = i + 1, b0 = B[h], sd = S.seed[h];
+          while (e < n) { var q = SL[e], q3 = q * 3; if (S.seed[q] !== sd || V[q3] !== V[h3] || V[q3 + 1] !== V[h3 + 1] || V[q3 + 2] !== V[h3 + 2] || P[q3] !== P[h3] || P[q3 + 1] !== P[h3 + 1] || P[q3 + 2] !== P[h3 + 2] || B[q] <= b0 + 0.004) break; e++; }
+          var m = e - i - 1, tl = m ? B[SL[e - 1]] - b0 : 0, o = m < 2 || tl < 0.2 ? -1 : slot(b0 + Lf[h]); if (o < 0) { for (; i < e; i++) keep(SL[i]); continue; }
+          var g = SL[i + 1], g3 = g * 3, df = Math.abs(S.col[h3] - S.col[g3]) + Math.abs(S.col[h3 + 1] - S.col[g3 + 1]) + Math.abs(S.col[h3 + 2] - S.col[g3 + 2]) > 0.05 ? 1 : 0, f = (df ? g : h) * 4, o3 = o * 3, o4 = o * 4;
+          for (j = 0; j < 3; j++) { A.aPos[o3 + j] = P[h3 + j]; A.aVel[o3 + j] = V[h3 + j]; A.aColH[o3 + j] = S.col[h3 + j]; A.aColor[o3 + j] = S.col[g3 + j]; A.aCol2[o3 + j] = S.col2[g3 + j]; A.aCol3[o3 + j] = S.col3[g3 + j]; }
+          for (j = 0; j < 4; j++) { A.aFx[o4 + j] = F[f + j]; A.aMisc[o4 + j] = M[h * 4 + j]; } if (F[h * 4] > 1.5) A.aFx[o4] = F[h * 4]; A.aFx[o4 + 1] = F[h * 4 + 1];
+          A.aLf[o4] = b0; A.aLf[o4 + 1] = Lf[h]; A.aLf[o4 + 2] = S.size[h]; A.aLf[o4 + 3] = sd; A.aTl[o * 2] = Math.min(2.6, tl + 0.15); A.aTl[o * 2 + 1] = df; H.push(h, o); lo = Math.min(lo, o); up = max2(up, o); i = e;
+          if (S.tap || S.tapH) { var c4 = 0, e7 = 0, y; for (y = e - m - 1; y < e; y++) { q = SL[y]; if (B[q] < b0 + 0.4) c4++; if (B[q] < b0 + 0.07) e7 += S.size[q] * S.size[q] * M[q * 4 + 3]; }      // 開花の発光の読み取り用（抜き出す前の粒の数と明るさ）
+            (S.tapC = S.tapC || []).push([V[h3], V[h3 + 1], V[h3 + 2], M[h * 4], Lf[h], c4, e7, S.col[h3], S.col[h3 + 1], S.col[h3 + 2], b0]); }
+        }
+        for (i = w; i < n; i++) B[SL[i]] = -1e7;
+        if (up >= 0) { mesh.visible = true; for (k in at) { var b1 = Math.floor(lo / BL) * BL, b2 = Math.min(CAP, (Math.floor(up / BL) + 1) * BL); if (HAS_RANGES) at[k].addUpdateRange(b1 * SZ[k], (b2 - b1) * SZ[k]); at[k].needsUpdate = true; } }
+        return w;
+      }
+      function clear() { if (!mesh) return; end.fill(-1e9); open = -1; hi = 0; for (var i = 0; i < CAP; i++) A.aLf[4 * i] = -1e7; at.aLf.needsUpdate = true; mesh.visible = false; }
+      return { take: take, clear: clear, stat: function () { var c = 0; if (mesh) for (var i = 0; i < CAP; i++) if (A.aLf[4 * i] <= T && A.aLf[4 * i] + A.aLf[4 * i + 1] > T) c++; return { 星: c, 描く枚数: mesh ? mesh.geometry.instanceCount : 0 }; } };
+    })();
     /* ナイアガラ専用プール：実像はシャープなストリーク粒。
        川面の映り込みは水面の平面反射（ミラー描画）が担う */
     var niagaraPool = new SparkPool(MOBILE ? 60000 : 128000, 0.45, { streak: true, reflStretch: 1.1, niagara: true });   // 長生橋＋大手大橋の2橋分（1橋あたり従来と同じ密度を維持するため容量を2倍にする）
@@ -4222,6 +4300,7 @@
         var ft = BURST_FIT, f0 = fn; if (delay > 0.3 && ft.two) ft = ft.next || (ft.next = { x: ft.x, y: ft.y, z: ft.z, s: ft.s, l: ft.l, dx: ft.dx, dz: ft.dz, two: false });
         fn = function () { var k = BURST_FIT; BURST_FIT = ft; try { f0(); } finally { BURST_FIT = k; } };
       }
+      if (WIL) { var w0 = fn; fn = function () { wilRun(w0, []); }; }      // 柳系の印も引き継ぐ
       var tn = (typeof BURST_TINT !== 'undefined') ? BURST_TINT : null;   // 開花色の置き換え指定を引き継ぐ
       pending.push({ t: T + delay, fn: tn ? function () { var k = BURST_TINT; BURST_TINT = tn; try { fn(); } finally { BURST_TINT = k; } } : fn });
     }
@@ -4236,6 +4315,8 @@
         trailDieAtBurst: !!cfg.trailDieAtBurst,   // true のとき登玉の尾（軌跡の火花）は開花時刻に一斉に消滅する（No.87 椰子3発セット（銀）用・ユーザー要望）
         nextTrail: T + 0.02
       };
+      if (paraOn()) paraRise(sh);
+      if (paraOn()) { if (sh.trailLife > 0.62) sh.trailLife = 0.62; if (sh.trailSize > 1.7) sh.trailSize = 1.5; }
       shells.push(sh);
       if (!cfg.quiet) Audio3D.launch(cfg.x, cfg.z, cfg.fuse, cfg.big, cfg.shellSize);
       shellPool.spawn(1, function (j) {
@@ -4248,11 +4329,24 @@
         shellPool.misc[p4 + 2] = 0.0; shellPool.misc[p4 + 3] = (cfg.shellBright != null) ? cfg.shellBright : 2.3;   // 登玉の頭の明るさ（発光抑制の指定用）
         shellPool.birth[j] = sh.birth;
         shellPool.life[j] = sh.fuse + 0.05;
-        shellPool.size[j] = cfg.shellSize || 3.4;
+        shellPool.size[j] = (cfg.shellSize || 3.4) * (paraOn() ? 0.46 : 1);
         shellPool.seed[j] = Math.random();
       });
       return sh;
     }
+    var RISE_K = 2.02, RISE_G = 0.297, RISE_TILT = 2, RISE_LAST = [];      // 抵抗×昇る秒数、下向きの加速度（高さ÷昇る秒数の2乗 が単位）、傾きの上限（度）
+    function paraRise(sh) {
+      var F = sh.fuse, b = sh.birth + F, q = shellPosAt(sh, b), H = q.y - 1, dx = q.x - sh.x, dz = q.z - sh.z, r = null, i, a, t;
+      if (!(F > 0.3) || !(H > 20)) return;
+      if (dx * dx + dz * dz < H * H * 0.0003) {      // もともと1度以上傾けてある玉（蝶・ハートの左右の対など）は、そのままの向き
+        for (i = RISE_LAST.length - 1; i >= 0 && !r; i--) { a = RISE_LAST[i]; if (Math.abs(a.x - sh.x) < 2 && Math.abs(a.z - sh.z) < 2 && Math.abs(a.b - b) < 0.35 && Math.abs(a.H - H) < 30) r = a; }      // 同じ筒・同じ時刻・同じ高さで重ねて開く玉（芯と外側など）は、ずれないように同じ傾きにする
+        if (!r) { a = Math.random() * 6.283; t = Math.tan(RISE_TILT * Math.sqrt(Math.random()) * Math.PI / 180); r = { x: sh.x, z: sh.z, b: b, H: H, tx: Math.cos(a) * t, tz: Math.sin(a) * t }; RISE_LAST.push(r); if (RISE_LAST.length > 80) RISE_LAST.shift(); }
+        dx = r.tx * H; dz = r.tz * H;
+      }
+      t = F * (1 - Math.exp(-RISE_K)) / RISE_K; sh.rk = RISE_K / F; sh.rg = RISE_G * H / (9.8 * F * F); sh.vy = H * (1 + RISE_G / 2) / t; sh.vx = dx / t; sh.vz = dz / t;
+      if (sh.trailEvery < 1) sh.trailGap = Math.max(1.4, Math.min(densityMode === 'light' ? 3.4 : 2.4, H * sh.trailEvery / F));      // 尾の火の粉は、一定の距離ごとにこぼす（速い出だしで点線に見えないように。1発の粒の数はほぼ同じ）
+    }
+    function shellVyAt(sh, t) { return sh.vy * (sh.rk ? Math.exp(-sh.rk * t) : 1) - 9.8 * sh.rg * t; }      // 打ち上げから t 秒後の上向きの速さ
     function shellPosAt(sh, t) {
       var lt = t - sh.birth, df = sh.rk ? (1 - Math.exp(-sh.rk * lt)) / sh.rk : lt;
       return {
@@ -4295,7 +4389,7 @@
     var hikibis = [];
     function createHikibi(sh, style) {
       style = style || {}; var c = style.color || [1.9, 1.7, 1.35], m = Math.max(c[0], c[1], c[2], 0.01);
-      hikibis.push({ sh: sh, t: sh.birth + 0.03, end: sh.birth + sh.fuse - 0.02, keep: style.trail || style.burn || style.fade || 1.6, k: Math.max(0.85, (style.opacity != null ? style.opacity : 0.9) / 0.9), c: [c[0] / m, c[1] / m, c[2] / m], sw: Math.random() * 6.28 });
+      hikibis.push({ sh: sh, t: sh.birth + 0.03, end: sh.birth + sh.fuse - 0.02, slim: paraOn() ? 0.5 : 1, keep: Math.min(paraOn() ? 0.72 : 99, style.trail || style.burn || style.fade || 1.6), k: Math.max(0.85, (style.opacity != null ? style.opacity : 0.9) / 0.9), c: [c[0] / m, c[1] / m, c[2] / m], sw: Math.random() * 6.28 });
     }
     function updateHikibis() {
       for (var i = hikibis.length - 1; i >= 0; i--) {
@@ -4307,13 +4401,13 @@
     function hikibiEmbers(hb, n, gap) {
       var sh = hb.sh, big = Math.max(1.15, Math.min(1.7, sh.trailSize / 1.7)) * (sh.fuse > 4.2 ? 1.25 : 1), li = densityMode === 'light', c = hb.c, q = 0;
       sparkPool.spawn(n, function (j) {
-        var t = hb.t + (q++ + Math.random()) * gap, a = shellPosAt(sh, t), b = shellPosAt(sh, t + 0.02), p3 = j * 3, p4 = j * 4, r = Math.random(), an = Math.random() * 6.283, w = Math.sqrt(Math.random()) * (1.3 + 1.5 * big), sp = 0.05 + 0.10 * Math.random(), L = hb.keep * (0.20 + 1.05 * Math.pow(r, 1.25)), u = (t - sh.birth) / Math.max(0.1, sh.fuse);
+        var t = hb.t + (q++ + Math.random()) * gap, a = shellPosAt(sh, t), b = shellPosAt(sh, t + 0.02), p3 = j * 3, p4 = j * 4, r = Math.random(), an = Math.random() * 6.283, w = Math.sqrt(Math.random()) * (1.3 + 1.5 * big) * hb.slim, sp = 0.05 + 0.10 * Math.random(), L = (hb.slim < 1 ? Math.min(hb.keep, 1.2 / Math.max(0.4, b.y - a.y)) : hb.keep) * (0.20 + 1.05 * Math.pow(r, 1.25)), u = (t - sh.birth) / Math.max(0.1, sh.fuse);
         sparkPool.pos[p3] = a.x + Math.sin(hb.sw + t * 7) * 0.3; sparkPool.pos[p3 + 1] = a.y; sparkPool.pos[p3 + 2] = a.z + Math.cos(hb.sw + t * 6) * 0.3;
         sparkPool.vel[p3] = (b.x - a.x) * 50 * sp + Math.cos(an) * w; sparkPool.vel[p3 + 1] = (b.y - a.y) * 50 * sp - 1.5 * Math.random(); sparkPool.vel[p3 + 2] = (b.z - a.z) * 50 * sp + Math.sin(an) * w;
         for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = c[h] + (1 - c[h]) * 0.5; sparkPool.col2[p3 + h] = c[h]; sparkPool.col3[p3 + h] = c[h] * [0.92, 0.62, 0.42][h]; }
         sparkPool.misc[p4] = 3.6; sparkPool.misc[p4 + 1] = 0.26; sparkPool.misc[p4 + 2] = 5; sparkPool.misc[p4 + 3] = (0.65 + 1.10 * Math.random()) * (1 - 0.15 * u) * hb.k * (li ? 1.25 : 1);
         sparkPool.fx[p4] = Math.max(0.02, L * 0.2); sparkPool.fx[p4 + 1] = -(900 + Math.max(0.03, L * 0.5)); sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
-        sparkPool.birth[j] = t; sparkPool.life[j] = L; sparkPool.size[j] = (0.75 + 0.75 * Math.random()) * big * (li ? 1.25 : 1); sparkPool.seed[j] = Math.random();
+        sparkPool.birth[j] = t; sparkPool.life[j] = L; sparkPool.size[j] = (0.75 + 0.75 * Math.random()) * (hb.slim < 1 ? 0.95 : big) * (li ? 1.25 : 1); sparkPool.seed[j] = Math.random();
       });
     }
     function clearHikibis() { hikibis.length = 0; }
@@ -5603,7 +5697,8 @@
         smokeTint: GOLD
       });
     }
-    function burstYanagi(x, y, z, bias) {               // 柳（やなぎ）：冠より細く、さらに長く垂れる銀金の尾。尾は軌跡コピーを厚く・広くして長く引く（ghosts 9／trailStep 0.16＝頭の約1.44秒後まで、従来の約0.60秒から延長。ghostDecay 0.84 で尾の後端まで筋として残す。ユーザー要望で尾を長くした）
+    function burstYanagi(x, y, z, bias) { return wilRun(burstYanagi0, arguments); }
+    function burstYanagi0(x, y, z, bias) {               // 柳（やなぎ）：冠より細く、さらに長く垂れる銀金の尾。尾は軌跡コピーを厚く・広くして長く引く（ghosts 9／trailStep 0.16＝頭の約1.44秒後まで、従来の約0.60秒から延長。ghostDecay 0.84 で尾の後端まで筋として残す。ユーザー要望で尾を長くした）
       burstSphere(x, y, z, {
         count: 1900, radius: 106, drag: 0.36, tReach: 2.6, life: 12.5,
         grav: 1.5, colors: [GOLD_L, [1.0, 0.85, 0.58], SILVER], coreColor: [1.0, 0.92, 0.70],
@@ -7350,7 +7445,8 @@
         bias: bias, endBlink: 3, boomScale: 0.02
       });
     }
-    function burstHeartWillow(x, y, z, bias, variant) {   // No.65 ハート柳：写真2のようにハート形に開く柳状の型。No.53 椰子A（burstYashi）の作り（頭数・太い星・長い尾＝軌跡コピー多め＋間隔広め・重めの重力で垂れる・開き切ってから消える・幹）を、葉の向き先を球／ドームではなくハートの内側全体へ変形させて作る。青は8号玉（開花直径130m・開花高度280m：スケール S＝4.0625）、赤は1号小さい7号玉（直径110m・高度250m：S＝3.4375。高度はカタログの variantVy で色違いごとに指定）
+    function burstHeartWillow(x, y, z, bias, variant) { return wilRun(burstHeartWillow0, arguments); }
+    function burstHeartWillow0(x, y, z, bias, variant) {   // No.65 ハート柳：写真2のようにハート形に開く柳状の型。No.53 椰子A（burstYashi）の作り（頭数・太い星・長い尾＝軌跡コピー多め＋間隔広め・重めの重力で垂れる・開き切ってから消える・幹）を、葉の向き先を球／ドームではなくハートの内側全体へ変形させて作る。青は8号玉（開花直径130m・開花高度280m：スケール S＝4.0625）、赤は1号小さい7号玉（直径110m・高度250m：S＝3.4375。高度はカタログの variantVy で色違いごとに指定）
       var ci = Array.isArray(variant) ? 1 : (variant != null) ? (((variant | 0) % HEART_COLORS.length) + HEART_COLORS.length) % HEART_COLORS.length : 0;   // 色そのもの（配列）でも渡せる：大きさは青と同じ
       var col = Array.isArray(variant) ? variant : HEART_COLORS[ci];
       var S = (ci === 0) ? 3.4375 : 4.0625;   // 赤（色違い0）は7号玉、青（色違い1）は8号玉（ユーザー要望：ピンク又は赤の方を1号小さくする）
@@ -7696,7 +7792,8 @@
         bias: bias, endBlink: 3, boomScale: 0.02
       });
     }
-    function burstStarWillow(x, y, z, bias, variant) {   // No.68 星柳：No.65 ハート柳と同じ構成で、星形に開く柳状の型。葉の向き先はハートの内側ではなく星の内側全体とし、色はタイプの2色を星ごとに混ぜる。幹つき。8号玉（スケール S＝4.0625、高度はカタログの vy／fuse で開花高度約280m）
+    function burstStarWillow(x, y, z, bias, variant) { return wilRun(burstStarWillow0, arguments); }
+    function burstStarWillow0(x, y, z, bias, variant) {   // No.68 星柳：No.65 ハート柳と同じ構成で、星形に開く柳状の型。葉の向き先はハートの内側ではなく星の内側全体とし、色はタイプの2色を星ごとに混ぜる。幹つき。8号玉（スケール S＝4.0625、高度はカタログの vy／fuse で開花高度約280m）
       var ci = (variant != null) ? (((variant | 0) % STAR_PAIRS.length) + STAR_PAIRS.length) % STAR_PAIRS.length : 0;
       var pair = STAR_PAIRS[ci];
       var K = 0.38, TR = 2.6;   // ハート柳（椰子A）と同じ到達時間・抵抗
@@ -7944,7 +8041,8 @@
        tReach 2.7→3.6秒）ことで、開花直後に完成形が出るのではなく、
        尾が時間とともに伸びていくように見せる（ユーザー要望。
        正三尺玉の「伸びる尾」と同じ手法） */
-    function burstRainbowYanagi(x, y, z, bias) {
+    function burstRainbowYanagi(x, y, z, bias) { return wilRun(burstRainbowYanagi0, arguments); }
+    function burstRainbowYanagi0(x, y, z, bias) {
       burstSphere(x, y, z, {
         count: 2100, radius: 112, drag: 0.27, tReach: 3.6, life: 13.5,
         grav: 1.55, colors: [WHITE], rainbow: true, rainbowSpan: 0.5,
@@ -8126,7 +8224,8 @@
       { pe: [[0.70, 0.30, 1.0], [0.90, 0.45, 1.0]], co: [0.90, 0.75, 1.0], hd: [0.75, 0.35, 1.0], ta: [1.0, 0.80, 0.92], tb: [0.95, 0.66, 0.85], po: [1.0, 0.90, 1.0] },   // 紫・淡い桃の尾
       { pe: [[1.0, 0.70, 0.20], [1.0, 0.82, 0.35]], co: [1.0, 0.92, 0.60], hd: [1.0, 0.72, 0.22], ta: [0.92, 0.92, 0.95], tb: [0.80, 0.82, 0.88], po: [1.0, 1.0, 1.0] }      // 金・銀白の尾
     ];
-    function burstBotanYanagi(x, y, z, bias, v) {
+    function burstBotanYanagi(x, y, z, bias, v) { return wilRun(burstBotanYanagi0, arguments); }
+    function burstBotanYanagi0(x, y, z, bias, v) {
       var bp = BOTANYANAGI_PALS[((v | 0) % BOTANYANAGI_PALS.length + BOTANYANAGI_PALS.length) % BOTANYANAGI_PALS.length];
       var PEONY_T = 3.6 * 2.2 * SPARK_LIFE_SCALE;   // 牡丹の消滅時刻（開花からの秒数）＝柳の頭の寿命・二次開花の遅延
       /* 牡丹部：赤い尾なしの球。寿命同期で全粒が PEONY_T に消える */
@@ -9740,7 +9839,7 @@
             later(sh.fuse * frac, function () {
               var tt = sh.birth + sh.fuse * frac;
               var pp = shellPosAt(sh, tt);
-              var vyK = (sh.vy - 9.8 * rgv * sh.fuse * frac) * 0.22;   // その時点の上昇速度の一部を受け継ぎ、小花が軌跡に沿って少し上へ流れながら開く
+              var vyK = (sh.rk ? shellVyAt(sh, sh.fuse * frac) : sh.vy - 9.8 * rgv * sh.fuse * frac) * 0.22;   // その時点の上昇速度の一部を受け継ぎ、小花が軌跡に沿って少し上へ流れながら開く
               burstNoboriKobana(pp.x, pp.y, pp.z, { x: sh.vx * 0.3, y: vyK, z: sh.vz * 0.3 }, stage, nkPal);
             });
           })(nkFracs[ni], ni);
@@ -9762,10 +9861,11 @@
           (function (frac) {
             var disc = vy * vy - 19.6 * rgv * frac * rbH;
             var bt = (vy - Math.sqrt(Math.max(disc, 0))) / (9.8 * rgv);
+            if (sh.rk) { var b0 = 0, b1 = sh.fuse, bq; for (var b2 = 0; b2 < 24; b2++) { bt = (b0 + b1) / 2; bq = shellPosAt(sh, sh.birth + bt).y - 1; if (bq < frac * rbH) b0 = bt; else b1 = bt; } }
             if (bt <= 0 || bt >= fuse) return;
             later(bt, function () {
               var pp = shellPosAt(sh, sh.birth + bt);
-              var vyB = vy - 9.8 * rgv * bt;   // 枝を出す時点の上昇速度（枝側で3割を受け継ぐ）
+              var vyB = sh.rk ? shellVyAt(sh, bt) : vy - 9.8 * rgv * bt;   // 枝を出す時点の上昇速度（枝側で3割を受け継ぐ）
               burstRisingBranches(pp.x, pp.y, pp.z, { x: sh.vx, y: vyB, z: sh.vz }, rbCols, rbBright);
             });
           })(rbFracs[ri]);
@@ -9779,7 +9879,7 @@
         var p = shellPosAt(sh, sh.birth + sh.fuse);
         focusBursts.push({ x: p.x, y: p.y, z: p.z, t: T, w: sh.fw, sanjaku: sh.isSanjaku });
         if (focusBursts.length > 400) focusBursts.splice(0, focusBursts.length - 400);
-        var vyAt = (sh.vy - 9.8 * rgv * sh.fuse) * 0.12, keepF = BURST_FIT;
+        var vyAt = (sh.rk ? shellVyAt(sh, sh.fuse) : sh.vy - 9.8 * rgv * sh.fuse) * 0.12, keepF = BURST_FIT;
         if (opt.fit) BURST_FIT = { x: p.x, y: p.y, z: p.z, s: opt.fit.s, l: opt.fit.l, two: opt.fit.two };
         try { burstFn(p.x, p.y, p.z, { x: sh.vx * 0.3, y: vyAt, z: sh.vz * 0.3 }); } finally { BURST_FIT = keepF; }
       };
@@ -10915,7 +11015,8 @@
     var RAINBOW7 = [[1.0, 0.15, 0.12], [1.0, 0.50, 0.10], [1.0, 0.92, 0.20], [0.25, 1.0, 0.35], [0.30, 0.90, 1.0], [0.20, 0.40, 1.0], [0.65, 0.30, 1.0]];   // 赤・橙・黄・緑・水色・青・紫
     var SILVER_RISE = { trailColor: [0.86, 0.89, 0.97], shellColor: [0.92, 0.94, 1.0] };   // No.101〜105：のぼり玉と尾を銀色に（ユーザー要望）
     var KOWARI_YANAGI_COLS = [RED, [0.25, 0.45, 1.0], PURPLE, GOLD_L, [0.20, 0.95, 0.72], ORANGE, [1.0, 0.42, 0.72]];   // 赤・青・紫・金・青緑・オレンジ・ピンク
-    function burstKowariYanagi(x, y, z, bias, v) {
+    function burstKowariYanagi(x, y, z, bias, v) { return wilRun(burstKowariYanagi0, arguments); }
+    function burstKowariYanagi0(x, y, z, bias, v) {
       var c0 = KOWARI_YANAGI_COLS[((v | 0) % KOWARI_YANAGI_COLS.length + KOWARI_YANAGI_COLS.length) % KOWARI_YANAGI_COLS.length];
       burstKowariCore(x, y, z, bias, function () { return c0; }, false);
     }
@@ -10924,7 +11025,8 @@
       burstKowariCore(x, y, z, bias, function () { return c0; }, true);
     }
     function kowariMixCol(si) { return KOWARI_YANAGI_COLS[(si * 3) % KOWARI_YANAGI_COLS.length]; }   // 隣どうしが別の色になるよう7色を巡らせる
-    function burstKowariYanagiMix(x, y, z, bias) { burstKowariCore(x, y, z, bias, kowariMixCol, false); }   // No.103：No.101 の小割ごとに色が違う型
+    function burstKowariYanagiMix(x, y, z, bias) { return wilRun(burstKowariYanagiMix0, arguments); }
+    function burstKowariYanagiMix0(x, y, z, bias) { burstKowariCore(x, y, z, bias, kowariMixCol, false); }   // No.103：No.101 の小割ごとに色が違う型
     function burstKowariKikuMix(x, y, z, bias) { burstKowariCore(x, y, z, bias, kowariMixCol, true); }       // No.104：No.102 の小割ごとに色が違う型
     function burstKowariCore(x, y, z, bias, colOf, kiku) {
       var SC = kiku ? 1.03 : 1.2;   // 7号玉（開花半径約120m・高さ250m）の大きさ：広がる速さと重力を同じ比率で変え、形はそのまま（実測で半径120mに合わせた）
@@ -10999,7 +11101,8 @@
                      [[0.20, 0.95, 0.72], [0.45, 1.0, 0.80]], [[1.0, 0.55, 0.18], [1.0, 0.70, 0.30]]];   // ピンク・青・青紫・青緑・オレンジ
     var WAN_SC = 1;
     function burstWanYanagi10(x, y, z, bias, v) { WAN_SC = 160 / 118; try { burstWanYanagi(x, y, z, bias, v); } finally { WAN_SC = 1; } }   // No.108：10号玉（開花半径約160m）
-    function burstWanYanagi(x, y, z, bias, v) {
+    function burstWanYanagi(x, y, z, bias, v) { return wilRun(burstWanYanagi0, arguments); }
+    function burstWanYanagi0(x, y, z, bias, v) {
       var core = WAN_CORES[((v | 0) % WAN_CORES.length + WAN_CORES.length) % WAN_CORES.length];
       var SC5 = 0.57 * WAN_SC;   // 7号玉（開花半径約120m）：速さと重力を同じ比率で縮める（実測で合わせた）。10号玉（No.108）は WAN_SC で拡大
       var NH = 48, GH = 110, STEP = 0.04, LIFE = 6.0, K = 0.36, GV = 0.42 * SC5, SPD = 92 * SC5, FREEZE = 4.6;   // No.74 と同じ作り：尾は頭の通り道全体（減衰なし）で放物線を描く
@@ -11772,7 +11875,8 @@
         bright: 2.15, size: 1.3, ghosts: 3, trailStep: 0.08, bias: bias, smokeTint: c
       });
     }
-    function burstYanagiMono(x, y, z, bias, c) {        // 単色の柳：細い尾が長く垂れる型を1色で開く（玉の形は burstYanagi と同じ。尾の長さは No.8 柳だけ延長したため、こちらは従来設定 ghosts 5／trailStep 0.12 のまま）
+    function burstYanagiMono(x, y, z, bias, c) { return wilRun(burstYanagiMono0, arguments); }
+    function burstYanagiMono0(x, y, z, bias, c) {        // 単色の柳：細い尾が長く垂れる型を1色で開く（玉の形は burstYanagi と同じ。尾の長さは No.8 柳だけ延長したため、こちらは従来設定 ghosts 5／trailStep 0.12 のまま）
       burstSphere(x, y, z, {
         count: 1900, radius: 106, drag: 0.36, tReach: 2.6, life: 12.5,
         grav: 1.5, colors: [c], coreColor: WHITE,
@@ -13494,7 +13598,7 @@
         function riser(sh, c, len, size, keep, thin) {      // keep：尾が残る秒（太い金の昇り尾など）
           var fu = sh.fuse, big = size / 1.6, q = (typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.55 : 1), n = Math.max(10, Math.round(fu * (34 + 58 * size) * q * (keep && !thin ? 2.6 : thin ? 1.6 : 1) * (testMode ? 1 : 0.62))), hot = [0, 1, 2].map(function (h) { return c[h] + (1 - c[h]) * 0.55; }), emb = [Math.min(1, c[0] * 0.80 + 0.12), c[1] * 0.50, c[2] * 0.34], sw = rnd() * 6.28, i = 0;
           sparkPool.spawn(n, function (j) {
-            var u = (i++ + rnd()) / n, t = 0.04 + u * (fu - 0.08), f = sh.rk ? (1 - Math.exp(-sh.rk * t)) / sh.rk : t, e = sh.rk ? Math.exp(-sh.rk * t) : 1, p3 = j * 3, p4 = j * 4, r = rnd(), sp = 0.10 + 0.16 * rnd(), jt = 2.4 + 3.6 * big, a = rnd() * 6.283, m = Math.sqrt(rnd()) * jt, L1 = (0.32 + 1.35 * r * r * r) * (0.55 + 0.45 * len) * (1 - 0.35 * u); if (keep) { L1 = keep * (thin ? 0.65 + 0.45 * rnd() : 0.35 + 0.75 * rnd()); m *= thin ? 0.16 : 0.55 + 0.5 * rnd(); if (thin) sp *= 0.3; }      // thin：細く明るさのそろった筋（右岸の動画の昇り尾）
+            var u = (i++ + rnd()) / n, t = 0.04 + u * (fu - 0.08), f = sh.rk ? (1 - Math.exp(-sh.rk * t)) / sh.rk : t, e = sh.rk ? Math.exp(-sh.rk * t) : 1, p3 = j * 3, p4 = j * 4, r = rnd(), sp = 0.10 + 0.16 * rnd(), jt = 2.4 + 3.6 * big, a = rnd() * 6.283, m = Math.sqrt(rnd()) * jt, L1 = (0.32 + 1.35 * r * r * r) * (0.55 + 0.45 * len) * (1 - 0.35 * u); if (keep) { L1 = keep * (thin ? 0.65 + 0.45 * rnd() : 0.35 + 0.75 * rnd()); m *= thin ? 0.16 : 0.55 + 0.5 * rnd(); if (thin) sp *= 0.3; } if (paraOn()) L1 = Math.min(L1, (0.4 + 0.7 * r) * 60 / Math.max(20, sh.vy * e - 9.8 * sh.rg * t));      // thin：細く明るさのそろった筋（右岸の動画の昇り尾）
             sparkPool.pos[p3] = sh.x + sh.vx * f + Math.sin(sw + t * 9) * 0.25 * big; sparkPool.pos[p3 + 1] = 1 + sh.vy * f - 4.9 * sh.rg * t * t; sparkPool.pos[p3 + 2] = sh.z + sh.vz * f;
             sparkPool.vel[p3] = sh.vx * e * sp + Math.cos(a) * m; sparkPool.vel[p3 + 1] = (sh.vy * e - 9.8 * sh.rg * t) * sp - 1.5 * rnd(); sparkPool.vel[p3 + 2] = sh.vz * e * sp + Math.sin(a) * m;
             for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = hot[h]; sparkPool.col2[p3 + h] = c[h]; sparkPool.col3[p3 + h] = emb[h]; }
@@ -13510,7 +13614,7 @@
             for (var h = 0; h < 3; h++) { sparkPool.col[p3 + h] = sparkPool.col2[p3 + h] = sparkPool.col3[p3 + h] = c[h] + (1 - c[h]) * 0.5 * f; }
             sparkPool.misc[p4] = sh.rk; sparkPool.misc[p4 + 1] = sh.rg; sparkPool.misc[p4 + 2] = 3; sparkPool.misc[p4 + 3] = 0.85 * f * f;
             sparkPool.fx[p4] = 0; sparkPool.fx[p4 + 1] = -790; sparkPool.fx[p4 + 2] = 0; sparkPool.fx[p4 + 3] = 0;
-            sparkPool.birth[j] = sh.birth + 0.02 + k * 0.035; sparkPool.life[j] = Math.max(0.05, fu - 0.02); sparkPool.size[j] = size * (0.45 + 0.45 * f); sparkPool.seed[j] = rnd();
+            sparkPool.birth[j] = sh.birth + 0.02 + k * 0.035; sparkPool.life[j] = Math.max(0.05, fu - 0.02); sparkPool.size[j] = size * (0.45 + 0.45 * f) * (paraOn() ? 0.55 : 1); sparkPool.seed[j] = rnd();
           });
         }
         /* のぼり玉：開花の時刻ちょうどに、その高さに着く。上昇時間は動画の実測（10号・約330m で約5.7秒）に合わせる */
@@ -14012,7 +14116,8 @@
               st = st.concat(extra);
             }
             if (e.sz) st.forEach(function (q) { q.size = (q.size || 1.5) * e.sz; });   // 白菊のように太く明るい玉
-            emit(x, y, z, st, (e.gain || 1) * (ty === 'crackle' ? R * R * 1.6 : (ty === 'flash' ? 0 : (ty === 'palm' || OUT[ty] || ty === 'ring' ? R * R * 0.75 : R * R))));
+            var wl9 = WIL; WIL = ty === 'yanagi' ? 1 : 0; sparkPool.tapH = 1; sparkPool.tapC = null; emit(x, y, z, st, (e.gain || 1) * (ty === 'crackle' ? R * R * 1.6 : (ty === 'flash' ? 0 : (ty === 'palm' || OUT[ty] || ty === 'ring' ? R * R * 0.75 : R * R))));
+            WIL = wl9; sparkPool.tapH = 0;
             if (!testMode && st.length) { var rf = flashRead([sparkPool.lastSlots]), f9 = flashNeed(R, rf.fe), n9 = (mix[0] || ['gold'])[0]; if (f9) flashGrains([flashOne(x, y, z, R, f9, n9 === 'off' ? P.cream : col(n9), -LAG)]); }      // 発光：足りない玉だけ
             Audio3D.boom(x, y, z, R, 1);
           };
@@ -15182,7 +15287,7 @@
       var sh = function (b, q, e, xs, k, l, h) { k = k || 1; l = l || 1; var t = B(b, q); (xs || [550]).forEach(function (x, i) {   // ショーの玉を、k 倍の大きさ・l 倍の寿命で。h＝高さの差(m)
         var s = JSON.parse(JSON.stringify(e)); s.t = 0; s.H = e.p ? e.H : Math.max(110, 1.02 * e.H * Math.pow(k, 0.85) + (h || 0) + (xs && xs.length > 2 ? (i % 2 ? 22 : -8) : 0)); s.R = e.R * k; if (s.r2) s.r2 *= k; s.life = e.life * l; if (s.ch) s.ch = s.ch.map(function (v) { return v * Math.min(1, l); }); if (!e.p) s.x = ZX(x);
         s.fu = e.fu || Math.max(1.6, 5.7 * Math.sqrt(s.H / 350)) * (FT ? Math.min(1, FT.q + 0.15) : 1); s.thin = 0.75; E.push({ t: t - s.fu - 0.12, no: 0, v: 0, bloom: t, sh: 1, pic: !!s.pts, fn: function () { paraShow('shell', t, s); } }); }); };
-      var gd = function (b, q, dur, g, xs) { var t = B(b, q) - 0.1; (g.kind === 'spiral' ? xs.map(function (x) { return [x]; }) : [xs]).forEach(function (L, i) { var s = JSON.parse(JSON.stringify(g)); s.t0 = 0; s.t1 = dur; s.xs = L.map(ZX); s.xi = i; E.push({ t: t - 0.05, no: 0, v: 0, bloom: t, sh: 1, fn: function () { paraShow('ground', t, s); } }); }); };
+      var gd = function (b, q, dur, g, xs) { var t = B(b, q) - 0.1; (g.kind === 'spiral' ? xs.map(function (x) { return [x]; }) : [xs]).forEach(function (L, i) { var s = JSON.parse(JSON.stringify(g)); s.t0 = 0; s.t1 = dur; s.xs = L.map(ZX); s.xi = i; E.push({ t: t - 0.05, no: 0, v: 0, bloom: t, sh: 1, gk: g.kind, fn: function () { paraShow('ground', t, s); } }); }); };
       var hit = function (b, L, no, vs, x0, x1, h0, h1) { L.forEach(function (q, i) { add(B(b, q), no, vs[i % vs.length], at(x0, x1, i, L.length), 0, (h0 || 0) + ((h1 || 0) - (h0 || 0)) * i / Math.max(1, L.length - 1)); }); };   // 打点の拍 L に1発ずつ
       if (song === 1) {
         /* ==== 2曲目「ひまわりの花の迷路で」。150BPM（1小節 1.599秒）。2人で、ひまわり畑の迷路を歩いていく。色は黄・橙・黄緑だけ（金は黄と橙のあいだの色として使う。ユーザー指示）。正三尺玉は使わない。
@@ -16706,11 +16811,43 @@
         }
       }
       E.sort(function (a, b) { return a.t - b.t; });
-      return paraThin(E);
+      return paraThin(paraFans(E, song, B));
     }
     var paraHoldAt = 0, paraPre = 0;      // 曲のファイルを待ち始めた時刻と、曲の始まりまでの秒数
     function paraGo(k) {   // k曲目（0〜12）を始める
       paraSong = k; paraEv = paraBuild(k); paraMode = true; testIdx = -1; testNiagaraFlag = false; paraNia7 = false; paraIdx = 0; paraPre = k ? 6.1 : PARA_PRE; paraT0 = T + paraPre; paraEndAt = -1; paraFinT0 = -1; if (!paraIvOn()) curCapKey = '__para__';
+    }
+    /* アーチ・扇型の花火は、曲の見せ場だけで上げる（ユーザー要望「随時出現しているが、曲の構成を考え、打ち上げ回数を減らして」）。
+       番号は曲の登録番号−1。[始まりの小節, 終わりの小節, あける秒数]：1回目・2回目のサビは8〜11秒に1回、最後のサビは6秒に1回、締めなどは1回だけ（99）。
+       ここに無い所（歌い出し・Aメロ・Bメロ・静かな間奏・余韻）では上げない。噴水・虎の尾・らせん・ナイアガラと、打ち上げの玉は、そのまま */
+    var PARA_KEY = {
+      1: [[21, 35, 9], [53, 67, 8], [94, 107, 6]],                                        // ひまわりの花の迷路で：ひまわり畑が開ける／2段のひまわり畑／迷路を抜けて、いちめんの花
+      2: [[17, 30, 10], [38, 50, 9], [61, 72, 6]],                                        // 欠片：サビ1／サビ2／最後のサビ
+      6: [[12, 22, 11], [28, 38, 9], [43, 53, 6], [53, 57, 99]],                          // 銀盤に咲いた華：サビ／サビ／一輪の華／締め
+      8: [[16, 26, 9], [42, 53, 8], [53, 62, 99], [81, 88, 5.5], [94, 96, 99]],           // すべてを変えてくれたら：サビ1／サビ2／ギターの独奏の頭／最後のサビ／最後の一撃
+      10: [[63, 77, 8], [89, 96, 8], [97, 113, 6], [117, 124, 99], [125, 127, 99]],       // 夕日の向こうへ：夕映え／星の夜／最後のサビ／連発の頭／終わり
+      12: [[25, 36, 10], [56, 66, 8], [71, 78, 7]],                                       // 絆：サビ1／サビ2／またいつか、笑い合える日まで
+      13: [[32, 42, 9], [52, 67, 99], [67, 85, 6.5], [86, 94, 7]],                        // Need Gat a Sky：サビ／ダンスの頭／最後のサビ／締めの連発
+      14: [[42, 55, 9], [74, 88, 8], [104.4, 117, 6]],                                    // 夏の終わりに咲く花：牡丹／ひまわり／彼岸花
+      16: [[25, 33, 9], [41, 49, 8], [65, 73, 6], [81, 88, 99]],                          // 朱鷺色：サビ1／サビ2／最後のサビ／後奏
+      19: [[18, 28, 10], [36, 46, 9], [60, 67, 6]],                                       // Moon River：三日月／半月／満月
+      20: [[33, 48.4, 9], [65, 83, 8], [104, 117, 6]],                                    // Talk to me, mirror. (Remix)：サビ1／サビ2／最後のサビ
+      21: [[29, 44, 9], [62, 78, 8], [96, 112, 6], [112, 124, 99]],                       // イルミネーション：サビ1／サビ2／最後のサビ／光のパレードの頭
+      22: [[22, 29, 9], [43, 50, 8], [60, 68, 6], [74, 79, 99]] };                        // 島育ちの青い風：サビ1／サビ2／サビ3／後奏
+    var PARA_ARC = { 35: 1, 36: 2, 37: 2, 38: 1, 39: 0.4, 40: 2.4, 41: 1, 63: 2, 86: 2, 106: 2, 107: 2, 110: 2, 121: 2.4, 122: 2, 123: 1, 124: 0.4, 125: 2.4, 126: 2, 127: 1, 128: 0.4, 135: 2.4, 136: 2, 137: 1, 138: 2, 139: 1 };   // アーチ・扇型の番号と、見た目の大きさ
+    function paraFans(E, song, B) {
+      var K = PARA_KEY[song], w = function (e) { return e.gk === 'fan' ? 1.4 : PARA_ARC[e.no] || 0; }, G = [], g = null, keep = [], lt = -99; if (!K) return E;
+      E.filter(w).sort(function (a, b) { return a.bloom - b.bloom; }).forEach(function (e) {      // 続けて上がるひとまとまり（最長2.2秒）を1回と数える
+        if (g && e.bloom - g.t1 < 0.55 && e.bloom - g.t < 2.2) { g.L.push(e); g.w += w(e); g.t1 = e.bloom; } else G.push(g = { t: e.bloom, t1: e.bloom, w: w(e), L: [e] });
+      });
+      K.forEach(function (k) {
+        var a = B(k[0]) - 0.35, z = B(k[1]) - 0.2, C = G.filter(function (q) { return q.t >= a && q.t < z; }), t = Math.max(a, lt + 5), n = 0;      // 前の場面の最後から5秒はあける
+        while (n++ < 40) {      // その場面で、まず頭の1回。あとは決めた秒数をあけて、近くでいちばん大きいもの
+          var D = C.filter(function (q) { return q.t >= t; }); if (!D.length) break;
+          var lim = Math.max(D[0].t, t) + (n < 2 ? 2 : 3.5), b = null; D.forEach(function (q) { if (q.t <= lim && (!b || q.w > b.w * 1.05)) b = q; }); keep.push(b); lt = b.t; t = b.t + k[2];
+        }
+      });
+      var ok = []; keep.forEach(function (q) { ok = ok.concat(q.L); }); return E.filter(function (e) { return !w(e) || ok.indexOf(e) >= 0; });
     }
     /* 軽量モードで上げない玉に印（lo）をつける */
     function paraThin(E) {
@@ -19509,15 +19646,15 @@ var BW2 = 205, BH2 = 150;
       }
       SEA_EV[32] = { update: update };
     })();
-    /* 曲間のドローン花火「清津峡渓谷トンネル」（ユーザー要望）：川面の上に、トンネルの出口（たて長の円の上半分）が立ち上がり、紅葉の渓谷と青空が現れる。絵の下端は川面にちょうど付けてあるので、川に映った絵とつながって、まるい出口になる →
+    /* 曲間のドローン花火「清津峡渓谷トンネル」（ユーザー要望）：川面の上に、トンネルの出口（たて長の円の上半分）が立ち上がり、そこから手前へ、白い壁の短いトンネルが伸びる（ユーザー要望）。出口に、紅葉の渓谷と青空が現れる。絵の下端は川面にちょうど付けてあるので、川に映った絵とつながって、まるい出口になる →
        上に「清津峡渓谷トンネル」が筆で書かれていく → 出口の中に、スカート姿の3人が光から浮き出て影絵になる → 手をつないで外の2人が足を上げる → くるりと回る → 両手を上げて跳ねる → 外へ反って決めのポーズ → 川面へ降りて消える。
        絵はどれも描き起こしの自作（いただいた写真は、景色の配置・人の姿勢・水面の映り方の参考）。文字の形は書体「Yuji Syuku」（SIL Open Font License 1.1）の9字ぶん（para_kiyotsu.json）。
        映り込みは、岸のすぐ手前の水面までしか見えない。そこで、絵を奥の岸ぎわに置き、いまのカメラの高さと距離から「円が最後まで映る大きさ」を毎コマ求めている（place。遠くて小さくなりすぎる所では、映り込みの下のはしが少し切れても大きめにする） */
     var KyoLook = null;      // 自動のカメラが見る所（出ている間だけ）
     (function () {
-      var S = 0.8, W = 290, H = 184, WT = 440, HT = 116, A = 84.35, B = 106.75, HB = 68, TM = { a: 98.3, arch: 98.5, arch1: 101, view: 100.2, view1: 102.4, txt: 102.3, chr: 0.31, wom: 105.4, p1: 106.9, turn: 109.5, p2: 111.35, hop: 112.35, p3: 113.5, c: 116.5, end: 119.45 };
+      var S = 0.8, W = 290, H = 184, WT = 440, HT = 116, A = 84.35, B = 106.75, HB = 68, TM = { a: 98.3, arch: 98.5, arch1: 100.6, tun: 100.1, tun1: 102.3, view: 100.2, view1: 102.4, txt: 102.3, chr: 0.31, wom: 105.4, p1: 106.9, turn: 109.5, p2: 111.35, hop: 112.35, p3: 113.5, c: 116.5, end: 119.45 };
       var FD = {"清": "M832 340Q832 328 820 328Q808 324 796 324Q784 320 776 312Q772 284 772 240Q776 200 776 152Q784 112 784 72Q784 28 784 -8Q780 -48 760 -64Q744 -80 716 -80Q676 -80 632 -52Q616 -40 608 -28Q596 -16 584 0Q572 12 556 20Q556 20 568 20Q584 20 600 16Q600 16 600 16Q616 8 636 8Q652 8 668 16Q684 24 688 48Q696 72 692 104Q692 132 688 160Q688 192 684 216Q680 244 676 268Q676 288 680 296Q668 308 668 324Q668 336 660 348Q652 344 640 344Q632 344 620 344Q592 344 564 340Q532 340 512 328Q500 320 492 304Q484 288 488 264Q512 256 540 264Q568 264 584 272Q608 268 632 256Q652 248 664 228Q632 220 604 216Q580 212 552 208Q524 208 488 204Q480 188 480 172Q480 160 484 140Q488 140 492 140Q500 144 504 144Q536 144 572 148Q604 148 632 140Q664 132 680 108Q632 100 580 96Q528 92 480 88Q480 20 476 -64Q448 -72 428 -60Q408 -48 392 -28Q376 -8 368 12Q388 16 392 40Q396 60 404 76Q408 72 408 68Q408 64 408 60Q400 52 404 48Q412 52 412 56Q416 64 416 72Q416 80 420 84Q416 84 412 84Q412 80 408 80Q404 84 408 88Q408 92 408 96Q412 104 412 104Q408 112 400 116Q396 124 388 128Q408 136 416 148Q424 160 424 176Q424 196 416 216Q408 240 400 256H424Q428 284 420 296Q408 312 396 324Q392 328 384 336Q380 340 376 348Q380 352 388 356Q396 360 400 364Q456 376 520 380Q580 384 636 388Q640 388 644 392Q648 400 648 400Q708 412 756 396Q808 380 832 340ZM960 420Q928 420 904 420Q876 420 848 424Q816 424 780 424Q744 424 696 424Q644 420 592 420Q540 416 488 408Q484 408 476 408Q468 408 460 404Q448 400 432 396Q416 396 400 400Q380 392 364 392Q344 392 328 392Q320 396 312 396Q304 396 300 396Q296 408 284 412Q276 416 264 424Q256 428 256 444Q280 448 300 452Q316 456 336 468Q384 456 436 464Q492 468 536 472Q544 476 548 476Q552 476 560 476V504Q528 492 488 492Q448 496 416 512Q384 524 364 552Q388 556 424 556Q456 556 496 560Q528 560 560 568Q560 576 560 580Q560 584 560 584Q556 592 560 596Q552 596 548 596Q544 592 536 592Q504 588 472 584Q440 584 416 588Q392 592 372 604Q352 616 340 640Q384 648 440 648Q492 648 552 656Q552 696 544 720Q536 740 528 760Q520 772 516 780Q508 792 504 808Q504 812 512 812Q520 812 528 812Q532 812 536 812Q556 796 580 788Q604 776 624 764Q644 752 656 720Q652 708 648 700Q640 688 640 672Q656 668 680 668Q704 664 724 672Q744 680 756 688Q788 680 820 668Q852 656 868 632Q856 616 836 612Q816 608 792 608Q784 612 780 612Q772 612 764 608Q752 608 740 608Q728 608 720 604Q696 600 676 600Q656 600 636 600Q636 596 636 592Q636 592 636 588Q632 584 632 584Q632 580 632 576Q688 584 736 572Q780 564 816 532Q800 520 772 520Q744 516 712 520Q692 520 672 516Q652 516 632 512Q628 508 628 500Q628 496 628 488Q628 480 628 480Q660 472 692 476Q728 480 760 484Q776 488 792 488Q812 492 828 492Q844 492 856 488Q868 484 880 480Q892 476 900 472Q908 468 920 468Q924 460 928 456Q932 456 940 452Q948 448 952 440Q960 432 960 420ZM272 348Q240 336 216 340Q192 344 168 360Q148 372 128 392Q120 396 108 404Q100 412 92 416Q88 448 72 464Q56 484 40 504Q40 504 40 508Q40 520 44 516Q96 508 144 488Q192 468 224 436Q260 400 272 348ZM276 152Q276 144 276 128Q276 112 272 100Q272 88 264 80Q268 76 272 80Q276 80 276 80Q280 68 276 48Q268 28 260 8Q256 0 256 -4Q256 -8 252 -16Q208 -24 180 -12Q152 0 132 28Q112 52 96 76Q96 80 96 84Q92 84 92 88Q92 88 92 92Q92 96 96 96Q120 96 144 84Q172 76 192 72Q212 80 220 104Q232 128 240 156Q248 180 260 196Q264 192 264 176Q264 160 256 152Q260 152 264 156Q264 160 268 160Q272 160 264 148Q260 140 264 136Q272 136 272 144Q276 152 276 152ZM288 608Q236 624 204 660Q168 692 164 744Q192 732 224 720Q256 708 272 688Q288 672 292 652Q296 636 288 608Z", "津": "M992 448Q960 444 940 444Q916 444 896 444Q876 444 856 444Q836 444 812 440Q800 420 792 392Q788 364 776 344Q736 336 692 336Q644 336 608 328Q600 320 600 308Q600 296 600 284Q608 276 616 280Q628 284 640 288Q644 292 652 292Q656 296 664 296Q680 300 692 296Q704 292 720 288Q724 288 728 284Q736 280 740 280Q744 280 748 280Q752 280 756 280Q772 276 784 272Q792 264 792 240Q772 232 748 232Q724 228 696 228Q672 228 652 228Q628 228 604 224Q604 200 604 192Q604 184 600 172Q616 172 628 172Q644 172 660 172Q688 168 716 168Q744 168 768 180Q804 180 832 168Q860 156 892 152Q896 144 904 132Q912 124 924 120Q920 108 900 104Q884 96 864 96Q844 96 820 100Q796 104 772 108Q732 112 688 116Q648 120 612 112Q608 112 608 112Q608 108 604 108Q604 64 604 32Q600 0 596 -40Q592 -52 592 -68Q592 -80 588 -96Q588 -108 580 -116Q568 -124 560 -120Q540 -100 532 -72Q524 -40 520 -8Q520 24 520 56Q520 72 520 88Q520 100 520 112Q496 112 464 104Q428 96 396 88Q360 80 328 80Q312 80 296 84Q280 88 264 100Q264 64 256 32Q248 0 232 -20Q216 -40 176 -40Q172 -28 160 -24Q152 -20 140 -16Q136 4 124 16Q112 32 96 48Q84 64 80 88Q108 88 132 80Q156 72 184 64Q196 80 208 104Q216 124 228 148Q240 172 252 184Q252 180 252 172Q248 168 248 160Q244 156 244 152Q240 148 244 144Q248 144 248 152Q252 156 252 160Q256 164 260 164Q256 156 256 144Q296 152 344 156Q388 160 432 160Q480 160 520 164Q524 168 524 176Q524 180 520 184Q520 192 520 196Q520 204 528 212Q524 216 520 216Q516 220 512 224Q504 224 500 220Q492 220 484 220Q460 216 436 212Q412 208 392 212Q376 216 360 228Q348 240 340 264Q352 272 380 272Q408 276 440 276Q472 276 496 276Q500 276 508 276Q512 276 516 276Q520 284 520 292Q520 300 520 308Q520 312 520 316Q520 320 520 328Q448 308 396 312Q344 320 304 364Q320 376 344 376Q368 380 392 380Q400 380 400 380Q404 380 408 380Q436 380 464 380Q492 380 516 392Q520 400 520 404Q520 412 520 420Q516 424 516 432Q516 440 516 448Q488 444 456 440Q424 440 396 436Q368 432 352 416Q320 416 296 424Q272 432 252 448Q232 464 224 484Q252 488 300 492Q348 496 400 504Q456 508 508 508Q516 512 516 524Q516 536 512 548Q512 552 512 560Q512 568 512 572Q488 568 460 568Q428 564 400 552Q392 548 392 552Q384 556 380 560Q380 560 376 564Q372 568 368 568Q356 580 340 592Q324 600 312 612Q304 620 304 632Q304 640 320 648Q356 640 384 636Q412 636 440 636Q472 640 508 644Q504 668 504 684Q500 700 480 712Q488 720 480 736Q472 752 464 764Q468 768 468 772Q472 776 472 780Q472 784 476 792Q480 792 488 792Q528 776 556 752Q588 728 612 708Q612 700 608 692Q608 688 608 680Q604 672 600 668Q600 660 600 648Q616 648 628 648Q640 644 652 644Q672 640 688 640Q708 640 728 648Q736 648 744 656Q748 664 756 664Q776 664 788 660Q804 656 816 648Q828 644 840 640Q848 632 864 632Q864 624 872 616Q880 608 888 604Q900 596 908 584Q916 576 912 552Q900 552 892 548Q880 548 872 548Q868 548 860 548Q852 548 848 544Q848 544 844 540Q840 536 840 532Q836 524 836 516Q872 520 900 512Q928 504 960 492Q968 488 972 488Q980 484 988 480Q1000 476 1000 468Q996 460 992 452Q992 448 992 448ZM248 336Q240 320 224 316Q212 312 200 316Q184 320 164 336Q144 348 128 360Q112 376 96 380Q88 412 72 436Q56 464 36 480Q72 484 104 476Q156 464 196 424Q232 384 248 336ZM744 588Q704 592 668 592Q636 592 604 588Q600 576 600 564Q600 552 600 544Q600 536 600 528Q600 520 596 512Q624 508 640 508Q660 508 680 508Q696 508 708 508Q724 512 740 508Q740 512 740 516Q744 532 748 552Q752 572 744 588ZM268 576Q248 576 224 588Q204 600 188 624Q172 640 164 668Q152 692 160 720Q184 708 208 696Q232 680 248 656Q260 640 268 620Q272 600 268 576ZM728 448Q696 452 668 452Q640 456 604 452Q600 444 600 436Q600 428 600 420Q600 416 600 408Q600 400 600 392Q616 388 632 388Q648 392 664 392Q676 392 692 392Q704 392 720 388Q728 400 728 416Q728 428 728 448Z", "峡": "M992 -40Q980 -56 964 -68Q948 -76 936 -80Q880 -80 836 -48Q792 -16 756 44Q724 96 696 148Q668 200 640 248Q620 184 592 136Q564 84 536 40Q528 40 528 40Q524 40 524 36Q520 32 516 32Q516 24 512 20Q508 12 500 8Q496 4 492 0Q488 -8 484 -16Q464 -16 444 -28Q424 -40 416 -52Q400 -60 400 -60Q384 -60 364 -56Q348 -56 340 -48Q336 -48 332 -48Q328 -48 328 -48Q320 -48 312 -48Q308 -48 304 -40Q304 -40 312 -36Q320 -32 336 -28Q348 -20 360 -16Q368 -8 372 -8Q372 -8 388 4Q400 16 420 32Q440 48 456 64Q472 76 472 76Q492 104 512 136Q532 160 544 196Q556 216 564 240Q572 264 576 280Q556 276 532 268Q512 260 496 244Q476 244 464 252Q448 260 440 268Q432 280 416 288Q416 272 412 252Q408 232 408 212Q388 208 380 212Q376 216 368 228Q324 228 288 220Q256 208 224 196Q208 192 196 188Q184 184 172 176Q164 168 156 160Q144 152 144 136Q64 156 40 232Q52 232 60 232Q68 232 76 232Q80 232 84 232Q88 232 92 232Q92 240 92 252Q92 264 92 280Q96 312 92 348Q92 384 88 424Q84 456 72 488Q68 492 64 496Q64 500 60 504Q56 512 48 520Q44 528 48 540Q92 536 120 516Q144 496 164 468Q164 440 164 400Q160 360 160 320Q160 280 152 244Q168 248 188 252Q208 256 220 264Q224 324 224 392Q224 460 224 528Q220 592 212 648Q196 664 180 680Q164 696 152 712Q168 728 184 728Q200 724 216 720Q224 720 224 720Q244 712 260 696Q272 684 284 668Q292 656 304 648Q300 624 296 588Q296 548 292 500Q288 452 288 408Q284 360 280 328Q280 292 280 276Q296 280 316 284Q336 288 348 288Q352 308 356 344Q356 380 356 424Q356 464 352 496Q352 520 340 544Q328 568 320 580Q324 588 332 588Q340 592 348 592Q352 592 356 592Q360 592 360 592Q368 584 376 580Q384 576 392 572Q416 560 432 544Q448 528 444 488Q440 456 432 416Q424 376 424 344Q444 332 468 332Q496 332 528 336Q540 336 556 336Q572 340 588 336Q592 364 596 400Q600 440 600 476Q600 512 600 536Q576 544 548 532Q520 524 500 516Q476 528 460 548Q440 568 424 600Q440 608 460 608Q480 608 504 604Q524 600 548 600Q572 600 596 604Q600 660 584 704Q568 752 540 780Q556 796 576 796Q596 792 616 784Q640 772 656 756Q672 740 680 724Q672 696 672 668Q668 640 664 612Q680 608 696 608Q712 612 732 616Q756 620 780 620Q804 624 824 612Q844 600 856 572Q836 556 804 552Q772 552 740 548Q720 548 700 544Q680 544 668 540Q668 512 664 476Q664 440 660 400Q656 364 656 344Q664 344 672 344Q680 344 688 344Q712 340 732 340Q756 344 768 344Q768 344 772 348Q776 348 780 352Q784 352 780 352Q816 364 840 352Q868 344 888 324Q904 304 912 288Q884 284 856 284Q824 284 792 284Q764 288 736 288Q704 288 672 284Q680 272 700 248Q720 224 740 204Q764 180 780 168Q816 136 852 120Q888 100 924 72Q952 48 968 24Q980 0 984 -20Q988 -36 992 -40ZM848 448Q836 440 828 432Q816 424 808 412Q788 392 764 376Q740 360 696 364Q708 392 720 408Q728 428 740 448Q748 464 756 488Q752 500 744 508Q740 512 736 524Q760 532 788 528Q816 520 832 500Q852 480 848 448ZM568 356Q540 348 516 364Q492 376 472 396Q480 416 472 436Q468 460 460 476Q456 480 456 484Q452 488 452 496Q480 496 504 480Q532 464 548 432Q568 404 568 356ZM432 8Q424 8 404 0Q388 -8 376 -20Q360 -28 356 -32Q364 -32 380 -24Q396 -16 412 -4Q428 4 432 8Z", "渓": "M960 -52Q952 -56 940 -60Q932 -64 928 -76Q904 -84 876 -80Q852 -72 832 -64Q824 -64 816 -60Q808 -56 800 -56Q784 -48 764 -20Q744 8 720 40Q696 72 680 100Q664 128 656 144Q644 168 632 188Q616 208 600 204Q584 168 560 124Q536 80 512 52Q508 48 504 44Q500 40 496 36Q480 16 456 -8Q432 -32 400 -44Q372 -60 336 -48Q328 -52 320 -56Q316 -56 304 -48Q328 -32 360 -4Q392 28 424 64Q460 100 484 136Q508 172 512 192Q488 200 456 192Q428 184 404 168Q400 168 396 172Q392 172 392 176Q368 184 348 192Q328 200 312 216Q300 232 300 252Q336 248 376 248Q416 248 452 252Q476 256 496 256Q516 256 536 256Q544 268 544 292Q552 316 552 328Q536 332 516 328Q496 328 476 320Q456 312 448 308Q432 312 412 324Q392 332 376 344Q360 360 356 384Q368 384 380 384Q388 384 400 384Q432 384 468 384Q504 384 552 392Q552 412 544 424Q536 436 528 448Q516 460 512 476Q540 480 568 476Q592 468 612 448Q628 432 632 400Q664 400 688 404Q712 408 732 420Q764 416 800 404Q832 392 856 372Q836 360 804 352Q772 348 740 344Q708 344 680 344Q648 340 632 336Q628 312 624 292Q616 272 616 260Q636 260 672 264Q708 264 740 272Q744 272 752 272Q756 276 760 280Q772 280 784 284Q792 288 808 280Q832 276 856 264Q876 248 900 240Q904 232 904 224Q904 216 892 216Q848 216 816 216Q784 216 748 212Q716 208 672 204Q684 188 704 168Q728 148 756 128Q784 108 812 96Q840 80 856 80Q864 72 868 68Q876 64 884 60Q904 44 920 28Q940 16 952 -8Q964 -24 960 -52ZM772 724Q724 700 676 676Q628 652 580 628Q596 616 612 600Q628 584 640 560Q652 540 652 516Q652 496 632 476Q608 472 596 484Q584 496 572 512Q568 512 568 520Q564 520 560 528Q564 548 564 576Q564 600 552 616Q548 616 544 616Q536 612 532 612Q496 604 460 596Q424 592 384 600Q404 612 432 624Q456 636 484 648Q508 660 524 672H548Q568 692 584 708Q600 724 632 736Q628 744 624 748Q620 752 616 756Q612 764 608 768Q600 776 600 788Q608 792 616 788Q624 788 632 784Q644 784 656 784Q668 784 680 788Q688 780 704 776Q720 772 732 768Q748 764 760 756Q772 744 772 724ZM276 68Q264 60 256 40Q252 24 244 0Q240 -24 228 -40Q220 -56 204 -56Q180 -60 164 -48Q148 -40 136 -20Q132 -16 128 -16Q128 -12 124 -8Q112 8 96 32Q80 56 84 80Q104 76 116 68Q128 60 140 56Q152 48 172 44Q200 84 224 132Q252 180 264 228Q264 220 264 212Q264 204 268 196Q272 180 272 164Q272 148 264 140Q264 120 268 104Q272 84 276 68ZM244 320Q216 320 196 336Q176 356 152 368Q132 376 116 400Q96 420 80 452Q60 492 28 512Q64 520 96 504Q128 488 156 472Q176 460 192 452Q208 440 224 436Q236 420 244 400Q256 380 256 356Q260 336 244 320ZM880 584Q864 552 840 524Q816 496 780 480Q748 468 704 480Q712 496 724 516Q736 536 752 560Q768 576 776 584Q776 596 772 608Q768 616 760 624Q756 636 752 644Q744 656 744 664Q744 672 752 672Q792 660 832 644Q864 624 880 584ZM324 608Q304 596 288 600Q268 604 252 620Q232 632 220 648Q216 652 208 656Q204 660 200 664Q204 696 196 716Q192 736 180 752Q184 752 188 748Q192 748 200 744Q220 736 244 724Q268 712 288 696Q312 680 320 660Q332 640 324 608ZM492 448Q464 440 436 456Q408 468 392 492Q384 500 384 512Q380 528 376 536Q372 544 368 548Q368 552 360 556Q356 560 352 568Q348 576 352 584Q472 572 492 448ZM416 32Q400 20 384 0Q364 -20 348 -36Q368 -32 388 -12Q408 8 416 32ZM624 720Q616 720 608 712Q592 704 584 696Q576 688 572 680Q580 680 596 692Q612 704 620 712Q624 716 624 720Z", "谷": "M984 228Q968 196 936 180Q904 164 868 160Q828 160 792 176Q756 192 736 224Q720 208 716 188Q708 168 704 140Q700 104 696 68Q696 32 684 4Q684 -4 692 -4Q696 -8 704 -8Q712 -12 712 -24Q664 -32 608 -36Q556 -36 504 -40Q468 -40 436 -40Q404 -40 376 -44Q376 -48 380 -56Q380 -64 376 -72Q376 -72 376 -72Q368 -72 368 -76Q340 -72 320 -52Q304 -32 292 -8Q284 16 280 40Q284 40 288 40Q288 36 292 40Q296 68 296 104Q296 144 292 176Q288 196 284 216Q276 236 264 252Q264 248 256 244Q252 244 248 236Q248 236 256 240Q264 244 264 240Q260 240 256 232Q248 228 248 224Q244 224 244 228Q244 232 244 232Q232 232 228 220Q224 208 212 200Q212 200 208 200Q200 200 200 200Q192 196 184 188Q176 180 164 172Q140 152 112 132Q88 116 64 120Q48 124 40 136Q32 144 16 152Q20 156 28 156Q36 156 36 164Q40 160 40 160Q40 152 40 152Q48 168 64 180Q84 192 104 204Q120 212 136 224Q148 232 152 244Q164 256 180 268Q196 284 208 284Q208 296 216 300Q224 304 236 304Q236 304 232 312Q232 316 236 320Q240 320 240 316Q240 312 240 312Q256 332 272 352Q288 372 300 384Q320 408 340 424Q360 440 384 468Q380 480 388 488Q396 496 408 504Q412 504 412 508Q416 512 420 512Q420 528 424 536Q432 544 432 552Q432 560 432 564Q432 568 432 572Q428 584 424 588Q424 596 432 604Q464 608 480 600Q500 592 520 580Q528 580 528 576Q532 576 536 572Q580 528 628 488Q676 448 736 420Q760 392 796 368Q832 352 868 332Q904 316 940 292Q944 284 952 272Q964 256 980 252Q980 248 980 248Q980 244 980 240Q980 236 980 236Q980 232 984 228ZM616 200Q616 220 612 240Q608 256 600 264Q592 268 568 268Q544 268 520 264Q516 264 508 264Q504 264 496 264Q456 260 428 252Q400 240 368 240Q372 208 368 168Q368 124 368 88Q364 76 364 64Q364 52 364 44Q368 40 368 48Q368 48 372 48Q372 52 376 48Q372 40 376 32Q376 24 376 20Q380 16 380 16Q432 16 496 20Q556 24 604 36Q604 40 608 48Q608 60 608 72Q612 96 612 132Q616 168 616 200ZM656 336Q652 352 640 364Q628 376 624 384Q624 384 624 392Q624 396 624 396Q616 408 600 420Q588 432 576 448Q572 456 560 476Q548 492 544 496Q532 504 524 504Q512 504 504 496Q488 480 476 464Q464 444 452 436Q436 428 424 416Q412 400 400 388Q388 372 368 364Q368 352 352 336Q332 324 324 312Q364 308 404 312Q444 312 484 316Q508 316 536 320Q560 320 584 320Q592 328 600 332Q612 336 624 340Q624 340 632 336Q640 336 644 332Q652 332 656 336ZM412 708Q420 696 416 680Q416 664 400 652Q372 644 352 628Q328 608 308 588Q288 568 264 552Q264 544 264 544Q260 540 260 536Q240 520 224 508Q204 496 184 480Q172 480 164 488Q156 496 144 496Q148 500 144 504Q144 508 144 508Q144 512 144 516Q140 520 144 524Q160 528 176 544Q192 560 208 580Q224 600 240 612Q236 616 244 628Q252 640 264 652Q272 660 280 672Q288 680 292 688Q288 704 280 716Q268 724 264 740Q264 748 272 748Q280 752 288 752Q296 752 296 752Q304 752 304 752Q312 752 312 756Q316 760 320 760Q348 764 376 748Q400 732 412 708ZM824 536Q820 528 816 532Q784 536 764 556Q748 576 724 600Q712 608 700 616Q688 620 684 636Q680 644 680 656Q680 664 676 672Q668 692 652 708Q640 720 624 736Q608 752 604 776Q632 768 668 752Q700 740 732 720Q740 712 752 700Q764 688 768 684Q784 668 800 644Q820 620 828 592Q836 560 824 536Z", "ト": "M820 292Q816 284 808 280Q800 276 792 268Q760 260 728 276Q696 288 672 304Q664 308 656 312Q652 316 648 320Q616 336 588 348Q560 360 524 376Q516 364 516 344Q516 324 520 300Q520 288 520 276Q520 264 520 252Q520 248 516 248Q512 240 512 240Q512 236 516 232Q520 228 520 224Q524 212 524 192Q524 172 520 152Q520 140 520 128Q520 120 520 112Q520 72 520 36Q520 0 520 -32Q512 -40 492 -40Q472 -36 464 -28Q460 -12 448 0Q440 16 428 24Q420 40 416 56Q416 64 424 68Q428 76 432 84Q432 100 432 116Q432 136 432 152Q432 172 428 188Q428 208 432 224Q436 224 432 220Q432 212 432 212Q440 216 440 232Q440 244 432 244Q428 252 428 272Q432 292 428 304Q432 316 432 336Q432 360 432 380Q428 400 424 408Q424 408 424 408Q432 412 432 416Q424 444 428 472Q428 500 432 528Q432 560 432 588Q432 616 424 644Q424 656 412 664Q404 672 392 684Q380 696 368 712Q356 724 356 736Q376 736 404 732Q432 728 460 720Q488 712 508 700Q528 688 532 668Q536 656 536 644Q532 628 528 616Q528 608 528 604Q524 600 524 592Q520 552 520 520Q524 488 520 440Q552 428 592 424Q632 416 668 408Q708 400 740 388Q764 360 784 344Q804 324 820 292Z", "ン": "M876 512Q876 512 876 508Q876 504 872 500Q868 492 872 488Q872 472 856 456Q836 440 820 420Q820 416 820 412Q824 408 820 408Q820 404 816 400Q808 400 808 396Q796 380 780 360Q764 336 744 324Q728 296 704 280Q680 260 656 240Q608 200 548 160Q488 116 424 88Q396 72 368 60Q344 52 324 24Q304 32 276 60Q248 88 232 124Q208 160 208 192Q240 184 268 168Q296 156 328 144Q444 200 544 272Q644 344 736 428L744 424Q768 460 800 492Q832 520 860 560Q868 552 864 540Q856 528 848 520Q848 512 844 512Q844 508 840 504Q844 500 848 508Q848 512 852 512Q856 516 860 516Q860 508 864 508Q872 508 876 512ZM404 488Q404 472 392 468Q384 464 376 456Q336 468 308 496Q280 520 260 556Q244 588 228 620Q256 612 284 604Q316 596 344 580Q368 568 384 544Q404 524 404 488Z", "ネ": "M816 516Q816 512 816 508Q812 504 808 504Q804 500 804 496Q796 496 788 496Q784 496 776 500Q768 500 756 500Q744 500 736 500Q688 460 644 424Q596 384 560 340Q624 308 688 268Q748 232 800 180Q800 160 788 152Q776 144 760 144Q736 144 712 152Q688 160 676 168Q664 176 656 184Q648 196 636 204Q624 216 612 224Q600 232 592 236Q592 240 592 240Q596 244 592 248Q588 256 572 264Q560 272 552 276Q552 272 552 268Q548 232 548 200Q548 168 548 136Q548 128 548 120Q552 112 552 104Q552 76 552 44Q556 8 552 -20Q552 -52 540 -72Q512 -64 500 -48Q484 -32 476 -8Q464 12 456 36Q472 84 472 128Q472 176 472 236Q472 240 472 248Q472 256 472 264Q440 240 408 212Q376 184 340 156Q304 128 260 112Q248 112 240 112Q228 112 216 112Q200 108 188 108Q172 108 160 116Q164 120 176 128Q188 140 196 144Q216 152 240 168Q268 184 292 208Q316 228 336 240Q340 244 344 252Q348 260 356 268Q368 280 384 280Q380 280 376 280Q372 280 372 280Q376 288 384 292Q392 296 396 300Q408 308 420 316Q428 324 424 336Q428 340 432 340Q444 348 456 356Q464 364 464 384Q468 388 476 388Q480 392 492 388Q500 408 520 428Q540 444 560 460Q580 480 588 504Q512 504 428 492Q344 484 268 468Q248 476 240 492Q228 508 220 528Q212 548 204 568Q224 568 244 568Q268 564 288 564Q308 560 328 560Q348 556 368 560Q440 560 512 568Q584 576 656 588Q660 588 660 596Q660 600 660 600Q712 600 748 572Q784 548 816 516ZM556 712Q556 704 556 696Q560 688 560 680Q568 656 568 636Q568 616 536 608Q496 640 452 672Q412 704 368 736Q396 748 432 748Q468 752 500 740Q536 732 556 712Z", "ル": "M928 316Q904 268 864 224Q824 184 776 148Q728 112 672 84Q616 56 564 32Q548 44 536 56Q528 72 516 88Q504 104 492 112Q492 120 496 128Q500 136 504 148Q512 160 520 176Q524 192 520 204H528Q520 228 520 256Q524 280 528 300Q528 308 532 312Q532 320 532 324Q524 392 520 452Q520 512 520 564Q516 620 504 676Q508 676 512 684Q516 688 520 688Q552 676 580 656Q604 632 628 612Q624 608 624 600Q616 568 612 536Q608 508 612 480Q604 476 600 460Q600 444 600 428Q600 412 604 400Q604 400 604 396Q600 380 600 360Q596 344 604 320Q604 320 600 316Q592 316 592 312Q608 240 596 164Q636 172 680 192Q720 208 744 240Q784 252 816 276Q844 300 872 332Q896 364 920 392Q928 388 924 384Q924 376 924 372Q920 364 924 360Q920 352 916 340Q916 328 928 316ZM376 512Q376 508 372 500Q372 492 368 480Q368 472 364 464Q364 456 360 448Q360 420 356 388Q352 356 344 328Q336 296 320 280Q324 272 320 264Q316 256 312 248Q312 244 308 236Q304 232 308 224Q304 220 300 224Q296 232 292 224Q304 220 300 212Q296 204 296 196Q292 192 288 184Q288 176 288 172Q288 172 284 168Q280 168 276 168Q272 164 280 164Q288 164 288 164Q280 160 280 152Q280 144 264 144Q268 136 268 132Q264 128 264 124Q264 120 260 120Q260 116 260 112Q240 92 216 72Q196 56 164 48Q160 48 148 48Q140 44 128 44Q120 40 112 40Q108 40 104 40Q152 88 184 148Q216 208 236 284Q256 356 276 440Q272 440 272 448Q272 456 272 464Q272 472 280 480Q280 508 268 524Q260 540 248 556Q236 568 224 592Q224 592 232 596Q232 600 236 600Q236 604 244 600Q268 596 292 580Q316 564 340 548Q348 544 360 536Q372 532 376 512Z"}, TX = '清津峡渓谷トンネル', CH = [], P = null, LY, LT, R, GT, GA, GB, SC, WL, LF = [], PL = null, PT = 0, CAM = new THREE.Vector3(), q = [0, 0, 0], K = [0, 0, 0], sin = Math.sin, cos = Math.cos, PI = Math.PI, rgb = seaRgb, ease = seaEase, clamp = seaClamp, exp = Math.exp, abs = Math.abs, max = Math.max, min = Math.min, sqrt = Math.sqrt;
-      var ZV = -9, ZR = 0, ZP = 5, ZT = 14, ZF = 22;      // 奥行き：景色・トンネルの壁・人・文字・光（m。手前が＋）
+      var ZV = -9, ZR = 0, ZP = 5, ZT = 14, ZF = 22;      // 奥行き：景色・トンネルの壁・人・文字・光（m。手前が＋）。白い壁は、このほかに tube で本物の奥行きに置く
       function mix(a, b, e) { return a + (b - a) * e; }
       function hs(i) { var v = sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); }
       function base(g) { g.setTransform(1 / S, 0, 0, -1 / S, W / 2, H); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; }
@@ -19554,17 +19691,26 @@ var BW2 = 205, BH2 = 150;
         g.fillStyle = rgb(0.62, 0.74, 0.8); g.fillRect(-A * 1.2, 0, A * 2.4, 1.7);      // 水ぎわの明るい線
         g.globalCompositeOperation = 'destination-in'; g.fillStyle = '#000'; g.beginPath(); g.ellipse(0, 0, A * 1.1, B * 1.1, 0, 0, 6.2832); g.fill(); g.globalCompositeOperation = 'source-over';
       }
-      /* ---- トンネルの壁：鈍く光る金属。左下は紅葉の色、上は空の色を映す（1回だけ描いておく） ---- */
+      /* ---- 出口のふち：白く光る細い線（1回だけ描いておく） ---- */
       function wall(g) {
-        var I = g.createImageData(W, H), d = I.data, x, y, i, u, v, r, th, c, b, m, l;
-        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-          u = (x + 0.5 - W / 2) * S / A; v = (H - y - 0.5) * S / B; r = sqrt(u * u + v * v); if (r < 1 || r > 1.36) continue; i = (y * W + x) * 4; th = Math.atan2(v, u) / PI;      // th：0＝右の水ぎわ、0.5＝てっぺん、1＝左の水ぎわ
-          if (r < 1.022) { c = [1, 0.9, 0.7]; b = 0.95; } else {
-            l = clamp((th - 0.58) / 0.3); m = clamp((0.4 - th) / 0.3); c = [mix(mix(0.42, 1, l), 0.52, m), mix(mix(0.6, 0.64, l), 0.4, m), mix(mix(0.9, 0.34, l), 0.5, m)];
-            b = 0.5 + 0.5 * sin(70 * r + 9 * sin(17 * th) + 6 * sin(5 * u + 8 * v)); b = 0.22 + 0.62 * b * b * (0.6 + 0.4 * sin(31 * th + 14 * r)); b *= Math.pow(clamp((1.36 - r) / 0.32), 0.9) * (1 + 0.5 * l * clamp(1.3 - 1.4 * v)); }
-          d[i] = 255 * min(1, c[0] * b); d[i + 1] = 255 * min(1, c[1] * b); d[i + 2] = 255 * min(1, c[2] * b); d[i + 3] = 255;
-        }
+        var I = g.createImageData(W, H), d = I.data, x, y, i, u, v, r;
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) { u = (x + 0.5 - W / 2) * S / A; v = (H - y - 0.5) * S / B; r = sqrt(u * u + v * v); if (r < 1 || r > 1.02) continue; i = (y * W + x) * 4; d[i] = 255; d[i + 1] = 252; d[i + 2] = 244; d[i + 3] = 255; }
         g.putImageData(I, 0, 0);
+      }
+      /* ---- 短いトンネル：出口のふちから、見ている人のほうへ伸びる白い壁（半円筒。手前ほど少し広い）。奥行きは本物の前後の位置なので、SBS・VR では立体に見える。
+         輪の形の骨組み（リブ）と、水ぎわ・手前の口のふちを明るくし、そのあいだの壁は、奥の出口からの光が当たるように、手前へ行くほど暗くする ---- */
+      var LEN = 92, FLARE = 0.27, RIB = 4;
+      function tube(n, k, x0, z0, e0, D, G, X, sh, t, hi, f, put, O) {      // X＝どこまで伸びたか（0→1）
+        if (X <= 0) return n; var V = seaCam, px = Math.pow(2, Math.round(Math.log2(max(0.05, k * SEA_K * e0 / P.mp)) * 4) / 4), nz = RIB * Math.round(max(2, min(6, 36 * px / 1.5 / RIB))), na = 2 * Math.round(max(60, min(300, 340 * px / 1.9)) / 2);
+        var xt = x0 * e0, dx = V[0] - xt, dz = V[2] - z0, l = sqrt(dx * dx + dz * dz) || 1, u = k * e0, i, j, a, w, r, d, x, y, z, e, m, b, c, rib, lip, foot; dx /= l; dz /= l;
+        for (j = 1; j <= nz; j++) { w = j / nz; if (w > X + 0.001) break; rib = j % RIB === 0; lip = j === nz; d = LEN * w; r = 1 + FLARE * w;
+          for (i = 0; i <= na; i++) {
+            a = (i + (j % 2 && i && i < na ? 0.5 : 0)) / na; foot = i === 0 || i === na; if (n >= P.pos.length / 3) return n; m = n * 3;
+            x = xt + (A * r * cos(PI * a) + d * dx) * u; y = max(0.6, B * r * sin(PI * a)) * u; z = z0 + d * dz * u; e = 1 - z / D; q[0] = x / e; q[1] = y / e; q[2] = z;
+            b = lip ? 1.5 : rib ? 1.05 : foot ? 1.1 : (0.78 - 0.30 * w) * (0.62 + 0.38 * sin(PI * a)) * (0.85 + 0.3 * R[m + 1]); if (X < 1) b *= 1 + 1.5 * exp(-Math.pow((X - w) * 7, 2)); if (t > 102.6) b *= 1 + 0.9 * exp(-Math.pow((a - sh - 0.10 * w) / 0.07, 2));      // 伸びる先と、流れる光
+            q[0] -= x0; c = seaFall(q, O, R, m); q[0] += x0; b *= f * c * clamp((G * 1.12 - 2 * min(a, 1 - a)) * 9); if (b <= 0.002) continue; K[0] = 0.97; K[1] = 0.985; K[2] = 1; put(m, q, K, b * hi); n++;
+          } }
+        return n;
       }
       /* ---- 文字：1字ずつ、上から下へ筆を運ぶ ---- */
       function word(g, u, tall) {
@@ -19634,7 +19780,7 @@ var BW2 = 205, BH2 = 150;
       function make() {
         var i, k = 0; LY = seaStack(W, H, H, [ZV, ZR, ZP, ZF]); LT = seaStack(WT, HT, HT, [ZT, ZF]); R = seaRnd(max(W * H, WT * HT)); GT = seaSheet(WT, HT); GA = seaSheet(W, H); GB = seaSheet(W, H); SC = seaSheet(W, H); base(SC); scene(SC); WL = seaSheet(W, H); wall(WL);
         TX.split('').forEach(function (c, i) { var z = i < 5 ? 40 : 35, w = 1.1 * sin(2.3 * i); CH.push({ x: [i < 5 ? (i - 3.85) * 40 : 43.5 + (i - 5) * 35, i < 5 ? (i - 2) * 40 : (i - 6.5) * 36], y: [22 + w, (i < 5 ? 62 : 21) + w], s: z, k: z / 1000, r: 0.03 * sin(1.7 * i + 1), p: new Path2D(FD[c]), t0: TM.txt + i * TM.chr }); });
-        for (i = 0; i < 34; i++) LF.push([hs(i + 7), hs(i + 107), hs(i + 207), i % 3]); P = seaPoints(46000, 2.4);
+        for (i = 0; i < 34; i++) LF.push([hs(i + 7), hs(i + 107), hs(i + 207), i % 3]); P = seaPoints(52000, 2.4);
         P.pts.onBeforeRender = function (rd, sc, cam) { var r = cam.matrixWorld.elements[13] < 0; P.pts.material.size = P.big * (r ? 1.15 * REFL_SCALE : 1); P.pts.material.color.setScalar(r ? 0.5 : 1); };      // 川の映り込みが絵の一部なので、ほかの絵より明るく、粒の大きさも合わせてくっきり映す（映り込みの画面は粗いので、そのままだと粒が大きく写って白く飛ぶ）
       }
       function update() {
@@ -19653,8 +19799,9 @@ var BW2 = 205, BH2 = 150;
           var b = 1, X = (q[0] - x0) / k, Y = q[1] / k, a, f; if (q[2] === zr) { a = Math.atan2(Y / B, X / A) / PI; f = min(a, 1 - a) * 2; b = clamp((G * 1.12 - f) * 9); if (b <= 0) return 0; if (G < 1) b *= 1 + 1.6 * exp(-Math.pow((G * 1.12 - f) * 9, 2)); if (t > 101.4) b *= 1 + 1.1 * exp(-Math.pow((a - sh) / 0.07, 2)); }      // 壁：両方の水ぎわから、てっぺんへ。あとは光が流れる
           else if (q[2] === zv) { f = sqrt(X * X + Y * Y); b = clamp((RV - f) / 12); if (b <= 0) return 0; if (RV < 170) b *= 1 + 1.2 * exp(-Math.pow((RV - f) / 14, 2)); a = 6.2832 * R[m]; f = (0.56 + 0.3 * R[m + 1]) * S * k; q[0] += f * cos(a); q[1] = max(1, q[1] + f * sin(a)); }      // 景色：谷の奥から広がる。点の並びを少しばらして、格子の縞が出ないようにする
           q[0] -= x0; a = seaFall(q, O, R, m); q[0] += x0; return 0.45 * fo * f1 * b * a; });
+        n = tube(n, k, x0, z0, e0, D, G, ease((t - TM.tun) / (TM.tun1 - TM.tun)), sh, t, hi, 0.42 * fo * f1, put, O);      // 手前へ伸びる白いトンネル
         e = 2 * SEA_K * sqrt(Math.pow(V[0] - x0 * e0, 2) + V[1] * V[1] + Math.pow(V[2] - z0, 2)) / max(1, seaV.y) * 0.5; P.pts.material.size = max(P.pts.material.size, min(2.3 * e, 1.3 * P.pts.material.size));      // e＝1画素が何mか。細かい画面で点が小さくなりすぎ、暗く見えるのを防ぐ
-        if (t > TM.txt) n = seaLayers(P, S * k, LT, WT, HT, x0, B * 1.27 * k, n, function (m, q, c, b) { put(m, q, c, b * hi); }, function (m, q) { q[0] -= x0; var a = seaFall(q, O, R, m); q[0] += x0; return 0.4 * fo * f1 * a; });
+        if (t > TM.txt) n = seaLayers(P, S * k, LT, WT, HT, x0, B * 1.43 * k, n, function (m, q, c, b) { put(m, q, c, b * hi); }, function (m, q) { q[0] -= x0; var a = seaFall(q, O, R, m); q[0] += x0; return 0.4 * fo * f1 * a; });
         P.big = P.pts.material.size; P.geo.setDrawRange(0, n); P.n = n; seaShow(P);
       }
       SEA_EV[31] = { update: update };
@@ -20212,9 +20359,9 @@ var BW2 = 205, BH2 = 150;
         var burstT = sh.birth + sh.fuse;
         while (sh.nextTrail <= Math.min(T, burstT)) {
           var tp = shellPosAt(sh, sh.nextTrail);
-          spawnTrailSpark(tp.x, tp.y, tp.z, sh.trailSize, sh.trailBright, sh.trailLife, sh.trailColor,
+          spawnTrailSpark(tp.x, tp.y, tp.z, sh.trailSize, sh.trailBright, sh.trailGap ? Math.min(sh.trailLife != null ? sh.trailLife : 0.62, 48 / Math.max(20, shellVyAt(sh, sh.nextTrail - sh.birth))) : sh.trailLife, sh.trailColor,
             sh.trailDieAtBurst ? burstT : null);   // No.87 は尾が開花時刻に消滅するよう開花時刻を渡す
-          sh.nextTrail += sh.trailEvery;
+          sh.nextTrail += sh.trailGap ? Math.min(0.08, sh.trailGap / Math.max(12, shellVyAt(sh, sh.nextTrail - sh.birth))) : sh.trailEvery;
         }
         if (T >= burstT) { shells.splice(s, 1); if (sh.burst) { if (testMode) burstFlash(sh); else sh.burst(); } }
       }
@@ -21742,7 +21889,7 @@ var BW2 = 205, BH2 = 150;
        WebXR（VR・AR）
        ・［VR］：周り360度が長岡の夜景と花火（Meta Quest 3 / Quest 2 など）
        ・［AR］：現実の景色（パススルー・透過）に花火だけを重ねる（Quest 3 / XREAL AURA など）
-       ・観る場所：右岸の観覧席 → 長生橋の上 → 大手大橋の上 → 上空の全景 をコントローラで切替
+       ・観る場所：観覧席（右岸）→ 観覧席（左岸）→ 空撮（全景と同じ場所）をコントローラで切替
        ・手・Bluetooth のコントローラでの操作とメニューは XrUi
        ・コントローラ：左スティック 移動（握りボタンで速く）／右スティック 左右＝30°ずつ向きを変える・上下＝上昇下降／
          A・X 次の観る場所／B 一時停止／Y 音声
@@ -21752,13 +21899,8 @@ var BW2 = 205, BH2 = 150;
     var xrPF = 0, xrMode = null, xrSaved = null, xrViewIdx = 0, xrTurnCool = 0, xrPrevBtn = {}, xrHidden = [];
     var IS_QUEST2 = /Quest 2/.test(navigator.userAgent || '');
     function xrViews() {
-      var ch = bridgePoint(0, 0, 10.2, 0), ot = bridgePoint(1100, 0, 13.8, 0);
-      return [
-        { p: [420, groundHeightAt(420, 560), 560], t: [520, 0, -220] },        // 右岸の観覧席（堤防の上）
-        { p: [ch[0], ch[1], ch[2]], t: [800, 0, 300] },                          // 長生橋の上
-        { p: [ot[0], ot[1], ot[2]], t: [300, 0, -250] },                         // 大手大橋の上
-        { p: [1500, 320, 1800], t: [500, 120, 0] }                               // 上空からの全景
-      ];
+      var W = paraOn() ? PARA_VIEW.para : VIEWS[AUTO_BANK === 'left' ? 'wideL' : 'wide'];      // 空撮＝全景ボタンと同じ場所
+      return [VIEWS.seat, VIEWS.seatL, W].map(function (v) { return { p: [v.pos[0], Math.max(0, v.pos[1] - 1.6), v.pos[2]], t: v.tgt }; });
     }
     function xrGo(i) {
       var vs = xrViews(); xrViewIdx = (i + vs.length) % vs.length; var v = vs[xrViewIdx];
@@ -21776,11 +21918,12 @@ var BW2 = 205, BH2 = 150;
        ・Bluetooth のコントローラ（標準配置）：左スティック 移動（押しこむと速く）／右スティック左右 向き／LT・RT 下降・上昇／
          A 花火を正面に／B 一時停止／X メニュー／Y 音声／LB・RB 前・次の演目（曲）／十字キー左右 観る場所。
          メニューが出ている間は、十字キーで選ぶ／A 決定／B 閉じる
+       ・瞳孔間距離：花火の立体感の強さ。ボタンを押すと、その段が「狭く／いまの値（押すと 65mm）／広く／決定」に変わる
        ・8月2日⇄8月3日は、ページを読み直すので、いったん VR・AR を終えてから切り替える
        ============================================================ */
     var XrUi = (function () {
       var CW = 1240, CH = 826, S = 0.0008, DIST = 1.7, X0 = 30, Y0 = 122, BH = 104, GAP = 16, OP0 = 14, OP1 = 10;
-      var grp = null, panel, cv, g, tex, cur = [], rays = [], ses = null, open = false, left = 0, foc = -1, hot = [], B = [], key = '', tick = 0, PT = [], padOn = false, padLive = false, handMove = false, dwell = [],  eye = new THREE.Vector3(0, 1.6, 0), fwd = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3(1, 0, 0), home = new THREE.Vector3(), again = null;
+      var grp = null, panel, cv, g, tex, cur = [], rays = [], ses = null, open = false, left = 0, foc = -1, hot = [], B = [], key = '', tick = 0, PT = [], padOn = false, padLive = false, handMove = false, adj = false, FOC0 = 4, dwell = [],  eye = new THREE.Vector3(0, 1.6, 0), fwd = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3(1, 0, 0), home = new THREE.Vector3(), again = null;
       var en = function () { return typeof LANG !== 'undefined' && LANG === 'en'; }, L = function (ja, e) { return en() ? e : ja; }, V3 = function () { return new THREE.Vector3(); };
       /* スティックのあるコントローラ（Quest など）だけ true。手の入力は、機器によってはボタンやスティックの値を持ち、手を動かしただけで「A＝次の観る場所」が
          押されたことになる（XREAL AURA の実機での報告）ので、名前でスティック付きと分かるものに限る */
@@ -21811,25 +21954,26 @@ var BW2 = 205, BH2 = 150;
         if (k === 2) { if (testMode) resetShow(testSavedT); enterTestMode(); return; }
         if (k === 3) { enterShellMode(0); return; }
         var d = k ? '0803' : '0802'; if (d === SHOW_DAY) { resetShow(testSavedT); run(); return; }
-        try { sessionStorage.setItem('hanabi.xrAgain', xrMode); } catch (e) {}
+        try { sessionStorage.setItem('hanabi.xrAgain', xrMode); sessionStorage.setItem('hanabi.xrKeep', (densityMode === 'light' ? 'L' : 'N') + xrViewIdx); } catch (e) {}
         if (window.__keepUi) window.__keepUi(); again = d; ses.end();      // 読み直しは、VR・AR が終わってから（ended）
       }
       function act(b) {
         left = Math.max(left, OP1); if (!b) return; var id = b.id, n = b.n;
         if (id === 'view') view(n); else if (id === 'go') go(n); else if (id === 'play') togglePlay(); else if (id === 'top') top(); else if (id === 'mode') mode(n);
-        else if (id === 'face') face(); else if (id === 'sound') click('soundBtn'); else if (id === 'smoke') click('smokeBtn');
-        else if (id === 'dens') { click('densityBtn'); if (xrSaved) xrSaved.mode = densityMode; }
+        else if (id === 'face') face(); else if (id === 'sound') click('soundBtn'); else if (id === 'ipd') { adj = !adj; if (padOn && foc >= 0) foc = 13; } else if (id === 'ipdTo') xrIpdStep(n);
+        else if (id === 'dens') { click('densityBtn'); xrQuality(); }      // VR・AR の間だけ。終わると、ふだんの画面のモードに戻る
         else if (id === 'hand') handMove = !handMove; else if (id === 'end') { hide(); ses.end(); return; } else if (id === 'close') { hide(); return; }
         tick = 0;
       }
       /* ---- メニューの絵 ---- */
       function rows() {
-        var k = kind(), u = k === 2 ? L('曲', 'Song') : k === 3 ? L('花火', 'Shell') : L('演目', 'Act'), at = xrRig.position.distanceToSquared(home) < 25 ? xrViewIdx : -1, light = densityMode === 'light', off = L('いったん終了します', 'Leaves ' + (xrMode === 'ar' ? 'AR' : 'VR'));
+        var k = kind(), u = k === 2 ? L('曲', 'Song') : k === 3 ? L('花火', 'Shell') : L('演目', 'Act'), at = xrRig.position.distanceToSquared(home) < 25 ? xrViewIdx : -1, light = densityMode === 'light', off = L('いったん終了します', 'Leaves ' + (xrMode === 'ar' ? 'AR' : 'VR')), mm = String(xrIpd).replace(/(\d)(?=\d{3}$)/, '$1,') + 'mm';
         return [
-          [L('観覧席', 'Seats'), L('長生橋の上', 'Chosei Bridge'), L('大手大橋の上', 'Ote Bridge'), L('上空', 'Sky view')].map(function (t, i) { return { t: t, id: 'view', n: i, on: at === i }; }),
+          [L('観覧席（右岸）', 'Seats (right bank)'), L('観覧席（左岸）', 'Seats (left bank)'), L('空撮', 'Aerial view')].map(function (t, i) { return { t: t, id: 'view', n: i, on: at === i }; }),
           [{ t: '◀ ' + L('前の' + u, 'Prev'), id: 'go', n: -1 }, { t: playing ? L('一時停止', 'Pause') : L('再生', 'Play'), id: 'play', on: !playing }, { t: L('次の' + u, 'Next') + ' ▶', id: 'go', n: 1 }, { t: L('最初から', 'Restart'), id: 'top' }],
           [L('8月2日', 'Aug 2'), L('8月3日', 'Aug 3'), L('オリジナル', 'Original'), L('テスト', 'Test')].map(function (t, i) { return { t: t, id: 'mode', n: i, on: k === i, s: i < 2 && SHOW_DAY !== (i ? '0803' : '0802') ? off : '' }; }),
-          [{ t: L('花火を正面に', 'Face fireworks'), id: 'face' }, { t: L('音声 ', 'Sound ') + (pressedOn('soundBtn') ? 'ON' : 'OFF'), id: 'sound', on: pressedOn('soundBtn') }, { t: L('煙 ', 'Smoke ') + (pressedOn('smokeBtn') && !light ? 'ON' : 'OFF'), id: 'smoke', on: pressedOn('smokeBtn') && !light }, { t: light ? L('軽量', 'Light') : L('ノーマル', 'Normal'), id: 'dens', on: true }],
+          adj ? [{ t: '◀ ' + L('狭く', 'Narrower'), id: 'ipdTo', n: -1 }, { t: L('瞳孔間距離', 'Eye separation'), v: mm, id: 'ipdTo', n: 0, on: true }, { t: L('広く', 'Wider') + ' ▶', id: 'ipdTo', n: 1 }, { t: L('決定', 'Done'), id: 'ipd' }]
+            : [{ t: L('花火を正面に', 'Face fireworks'), id: 'face' }, { t: L('音声 ', 'Sound ') + (pressedOn('soundBtn') ? 'ON' : 'OFF'), id: 'sound', on: pressedOn('soundBtn') }, { t: L('瞳孔間距離', 'Eye separation'), v: mm, id: 'ipd' }, { t: light ? L('軽量', 'Light') : L('ノーマル', 'Normal'), id: 'dens', on: true }],
           [{ t: L('手で移動 ', 'Hand move ') + (handMove ? 'ON' : 'OFF'), id: 'hand', on: handMove }, { t: L((xrMode === 'ar' ? 'AR' : 'VR') + ' を終わる', 'Exit ' + (xrMode === 'ar' ? 'AR' : 'VR')), id: 'end' }, { t: L('メニューを閉じる', 'Close menu'), id: 'close' }]];
       }
       function help() {
@@ -21849,7 +21993,7 @@ var BW2 = 205, BH2 = 150;
             var x = X0 + i * (w + GAP), k = B.length, h = hot.indexOf(k) >= 0 || foc === k; b.x = x; b.y = y; b.w = w; b.row = j; b.col = i; B.push(b);
             box(x, y, w, BH, 18); g.fillStyle = b.on ? 'rgba(92,68,20,0.92)' : 'rgba(34,44,66,0.92)'; if (h) g.fillStyle = b.on ? 'rgba(150,110,34,0.98)' : 'rgba(78,98,142,0.98)'; g.fill();
             g.lineWidth = h ? 7 : 3; g.strokeStyle = h ? '#ffffff' : b.on ? '#e8b34b' : 'rgba(190,205,235,0.5)'; g.stroke();
-            g.textAlign = 'center'; g.fillStyle = b.on ? '#ffd98a' : '#f2f6ff'; fit(b.t, x + w / 2, y + (b.s ? BH * 0.38 : BH / 2 + 2), w - 28, 42, true); if (b.s) { g.fillStyle = '#c9d4ea'; fit(b.s, x + w / 2, y + BH * 0.76, w - 24, 23); }
+            g.textAlign = 'center'; g.fillStyle = b.on ? '#ffd98a' : '#f2f6ff'; fit(b.t, x + w / 2, y + (b.s ? BH * 0.38 : b.v ? BH * 0.30 : BH / 2 + 2), w - 28, b.v ? 31 : 42, true); if (b.v) fit(b.v, x + w / 2, y + BH * 0.70, w - 24, 39, true); if (b.s) { g.fillStyle = '#c9d4ea'; fit(b.s, x + w / 2, y + BH * 0.76, w - 24, 23); }
           });
         });
         g.textAlign = 'center'; g.fillStyle = '#d5deef'; if (H[1]) { fit(H[0], CW / 2, 750, CW - 70, 27); fit(H[1], CW / 2, 790, CW - 70, 27); } else fit(H[0], CW / 2, 770, CW - 70, 28); tex.needsUpdate = true;
@@ -21857,17 +22001,21 @@ var BW2 = 205, BH2 = 150;
       function make() {
         grp = new THREE.Group(); xrRig.add(grp); cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; g = cv.getContext('2d'); tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; if ('colorSpace' in tex) tex.colorSpace = 'srgb'; else tex.encoding = THREE.sRGBEncoding;
         var o = { transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }, i, m, q;
-        panel = new THREE.Mesh(new THREE.PlaneGeometry(CW * S, CH * S), new THREE.MeshBasicMaterial(Object.assign({ map: tex }, o))); panel.renderOrder = 9000; grp.add(panel);
+        panel = new THREE.Mesh(new THREE.PlaneGeometry(CW * S, CH * S), new THREE.MeshBasicMaterial(Object.assign({ map: tex }, o))); panel.renderOrder = 9000; still(panel); grp.add(panel);
         for (i = 0; i < 4; i++) {
-          m = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.017, 28), new THREE.MeshBasicMaterial(Object.assign({ color: 0xffd98a, side: THREE.DoubleSide }, o))); m.renderOrder = 9002; m.visible = false; panel.add(m); cur.push(m);
-          q = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial(Object.assign({ color: 0xcfe0ff, opacity: 0.6 }, o))); q.renderOrder = 9001; q.frustumCulled = false; q.visible = false; grp.add(q); rays.push(q);
+          m = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.017, 28), new THREE.MeshBasicMaterial(Object.assign({ color: 0xffd98a, side: THREE.DoubleSide }, o))); m.renderOrder = 9002; m.visible = false; still(m); panel.add(m); cur.push(m);
+          q = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial(Object.assign({ color: 0xcfe0ff, opacity: 0.6 }, o))); q.renderOrder = 9001; q.frustumCulled = false; q.visible = false; still(q); grp.add(q); rays.push(q);
         }
+      }
+      function still(o) {      // 花火のために目の間隔を広げても、メニューは実際の目の間隔のまま見える
+        var d = new THREE.Vector3(), go = function (cam, k) { var s = cam.userData.xrShift, e = o.matrixWorld.elements; if (!s) return; d.copy(s).applyQuaternion(xrRig.quaternion).multiplyScalar(k); e[12] += d.x; e[13] += d.y; e[14] += d.z; };
+        o.onBeforeRender = function (r, s, cam) { go(cam, 1); }; o.onAfterRender = function (r, s, cam) { go(cam, -1); };
       }
       function show(sec) {      // いま向いている方向の、目の高さのやや下に出す
         if (!grp) make(); var p = eye.clone().addScaledVector(fwd, DIST); p.y -= 0.25; panel.position.copy(p); panel.quaternion.setFromEuler(new THREE.Euler(-0.145, Math.atan2(-fwd.x, -fwd.z), 0, 'YXZ')); panel.updateMatrix();
-        open = true; grp.visible = true; left = sec; foc = padOn ? 5 : -1; hot = []; key = ''; tick = 0; draw();
+        open = true; grp.visible = true; left = sec; foc = padOn ? FOC0 : -1; hot = []; key = ''; tick = 0; draw();
       }
-      function hide() { open = false; if (grp) grp.visible = false; hot = []; foc = -1; }
+      function hide() { open = false; adj = false; if (grp) grp.visible = false; hot = []; foc = -1; }
       function toggle() { if (open) hide(); else show(OP1); }
       function seen() { if (!open) return false; var d = panel.position.clone().sub(eye); d.y = 0; return d.normalize().dot(fwd) > 0.64; }      // 出したまま、よそを向いていないか
       /* ---- 指さし ---- */
@@ -21920,11 +22068,11 @@ var BW2 = 205, BH2 = 150;
         for (i = 0; i < 17; i++) { now = gpBtn(gp, i); E[i] = now && !gpPrev[i]; gpPrev[i] = now; if (E[i]) padLive = true; }
         if (!padLive) return; if (E[2]) toggle(); if (E[3]) click('soundBtn'); if (E[4]) go(-1); if (E[5]) go(1);
         if (open) {
-          if (foc < 0 && (E[12] || E[13] || E[14] || E[15])) foc = 5;
+          if (foc < 0 && (E[12] || E[13] || E[14] || E[15])) foc = FOC0;
           else if (E[14] || E[15]) foc = (foc + (E[15] ? 1 : B.length - 1)) % B.length;
           else if (E[12] || E[13]) { b = B[foc]; var mid = b.x + b.w / 2, row = (b.row + (E[13] ? 1 : 4)) % 5, best = 1e9; B.forEach(function (q, j) { if (q.row !== row) return; var d = Math.abs(q.x + q.w / 2 - mid); if (d < best) { best = d; foc = j; } }); }
           if (E[12] || E[13] || E[14] || E[15]) { left = Math.max(left, OP1); tick = 0; }
-          if (E[0]) { if (foc >= 0) act(B[foc]); else { foc = 5; tick = 0; } } if (E[1]) hide();
+          if (E[0]) { if (foc >= 0) act(B[foc]); else { foc = FOC0; tick = 0; } } if (E[1]) hide();
         } else { if (E[0]) face(); if (E[1]) togglePlay(); if (E[14]) view(xrViewIdx - 1); if (E[15]) view(xrViewIdx + 1); }
         var lx = gpDead(gp.axes[0] || 0), ly = gpDead(gp.axes[1] || 0), rx = gpDead(gp.axes[2] || 0), lt = gp.buttons[6] ? gp.buttons[6].value : 0, rt = gp.buttons[7] ? gp.buttons[7].value : 0;
         move(-ly, lx, (gpBtn(gp, 10) ? 120 : 30) * dt); if (Math.abs(rx) > 0.55) snap(rx, 0.4); if (lt > 0.05 || rt > 0.05) lift(((rt > 0.05 ? rt : 0) - (lt > 0.05 ? lt : 0)) * 25 * dt);
@@ -21936,7 +22084,7 @@ var BW2 = 205, BH2 = 150;
         hands(dt, fr); pad(dt); if (!open) return;
         left -= dt; if (left <= 0 && !PT.some(function (q) { return !q.off && performance.now() - q.t < 4000; })) { hide(); return; } tick -= dt; if (tick <= 0) { tick = 0.25; draw(); }
       }
-      function begin(s) { ses = s; PT = []; dwell = []; padLive = false; handMove = false; left = -1; home.copy(xrRig.position); s.addEventListener('selectstart', down); s.addEventListener('selectend', up); }      // 入った直後に、使い方を兼ねてメニューを出す（left＝-1）
+      function begin(s) { ses = s; PT = []; dwell = []; padLive = false; handMove = false; adj = false; left = -1; home.copy(xrRig.position); s.addEventListener('selectstart', down); s.addEventListener('selectend', up); }      // 入った直後に、使い方を兼ねてメニューを出す（left＝-1）
       function ended() {
         hide(); ses = null; PT = []; left = 0; if (!again) return; var d = again; again = null;
         location.hash = 'show=' + d + (/season=\d{4}/.exec(location.hash || '') || []).map(function (q) { return '&' + q; }).join(''); location.reload();
@@ -21947,12 +22095,106 @@ var BW2 = 205, BH2 = 150;
       }
       return { step: step, stick: stick, begin: begin, ended: ended, remind: remind, _: function () { return { open: open, S: S, B: B, panel: panel, foc: foc, hot: hot, left: left, eye: eye, fwd: fwd, PT: PT, key: key }; } };
     })();
+    /* ============================================================
+       VR・AR の設定：花火の立体感（瞳孔間距離）・負荷（熱）・背景の明るさ・水面の反射
+       ============================================================ */
+    /* ---- 瞳孔間距離：花火は数百m先にあるので、実際の目の間隔（約65mm）では左右の見え方の差がほとんど出ない。
+       目の間隔を広げて描くと、立体感が強くなる。65mm は、機器で測った実際の目の間隔のまま。選んだ値は端末に覚える ---- */
+    var XR_IPDS = [65, 130, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 6500], xrIpd = 1000;
+    try { var ipdXr = parseFloat(localStorage.getItem('hanabi.xrIpd')); if (XR_IPDS.indexOf(ipdXr) >= 0) xrIpd = ipdXr; } catch (e) {}
+    function xrIpdStep(d) {      // d：-1 狭く／1 広く／0 実際の目の間隔に戻す
+      xrIpd = d ? XR_IPDS[Math.max(0, Math.min(XR_IPDS.length - 1, XR_IPDS.indexOf(xrIpd) + d))] : XR_IPDS[0];
+      try { localStorage.setItem('hanabi.xrIpd', String(xrIpd)); } catch (e) {}
+    }
+    var xrA = new THREE.Vector3(), xrB = new THREE.Vector3();
+    function xrEyes(C) {      // 左右の目の位置を、真ん中から広げる（向きは変えない）。もとの位置との差は、メニューを普通の見え方に戻すために残す
+      if (C.length !== 2) { C.forEach(function (c) { c.userData.xrShift = null; }); return; }
+      xrA.setFromMatrixPosition(C[0].matrix); xrB.setFromMatrixPosition(C[1].matrix); var w = xrA.distanceTo(xrB), k = xrIpd > 65 && w > 0.02 ? (xrIpd / 1000 / w - 1) / 2 : 0;
+      xrB.sub(xrA).multiplyScalar(k);
+      C.forEach(function (c, i) { var s = c.userData.xrShift || (c.userData.xrShift = new THREE.Vector3()), e = c.matrix.elements; s.copy(xrB).multiplyScalar(i ? 1 : -1); e[12] += s.x; e[13] += s.y; e[14] += s.z; });
+    }
+
+    /* ---- 負荷：発熱のもとは、ほとんどが「画素の数 × 毎秒のコマ数」。軽量モードでは、
+       ・一体型の機器（PC につながないもの）では、描く画素を減らす（入るときに決まる）
+       ・AR では、にじみ防止（1画素を4回描く処理）を外す。光の粒だけで、橋や建物の線が無いので、見た目は変わらない
+       ・視野の端の画素を粗くする／毎秒のコマ数を、機器が選べる中で 60 以上のいちばん低い値にする（対応する機器だけ）
+       ・ドローン花火・題名・音の更新を1コマおきにする（花火の粒は毎コマなめらかに動く）
+       ・それでもコマ数が落ちてきたら（熱で機器が遅くなったとき）、粒の数を自動で減らす ---- */
+    var XR_PC = /Windows NT/.test(navigator.userAgent || ''), XR_QUEST = /Quest|OculusBrowser/.test(navigator.userAgent || '');
+    var xrRate0 = 0, xrHz = 0, xrBest = 0, xrFt = 0, xrFn = 0, xrQ0 = 0.7, xrOdd = false;
+    function xrLite() { return !!xrMode && densityMode === 'light'; }
+    function xrScale() { return XR_PC ? 1 : IS_QUEST2 ? 0.75 : XR_QUEST ? 0.8 : 0.7; }
+    function xrQuality() {      // 入ったときと、軽量⇄ノーマルを切り替えたとき
+      var ses = renderer.xr.getSession(), L = xrLite(); if (renderer.xr.setFoveation) renderer.xr.setFoveation(L || IS_QUEST2 ? 1 : 0.5);
+      xrQ0 = IS_QUEST2 ? 0.5 : L && !XR_PC && !MOBILE ? 0.5 : 0.7; DYNQ = xrQ0; xrBest = xrFt = xrFn = 0;
+      try {
+        var R = ses && ses.supportedFrameRates, t = 0, i; if (!R || !R.length || !ses.updateTargetFrameRate) return; if (!xrRate0) xrRate0 = ses.frameRate || 0;
+        if (L) { for (i = 0; i < R.length; i++) if (R[i] >= 60 && (!t || R[i] < t)) t = R[i]; } else t = xrRate0;
+        if (t && t !== xrHz) { xrHz = t; ses.updateTargetFrameRate(t).catch(function () {}); }
+      } catch (e) {}
+    }
+    function xrPace(dt) {      // 3秒ごとにコマ数を見て、いちばん良かったときの8割を切ったら粒を減らす。戻ったら少しずつ増やす
+      if (dt > 0.25) return; xrFt += dt; xrFn++; if (xrFt < 3) return; var f = xrFn / xrFt; xrFt = xrFn = 0; xrBest = Math.max(xrBest, f);
+      if (f < xrBest * 0.8) DYNQ = Math.max(xrQ0 * 0.6, DYNQ * 0.85); else if (f > xrBest * 0.95 && DYNQ < xrQ0) DYNQ = Math.min(xrQ0, DYNQ * 1.06);
+    }
+    function xrRest(dt) { if (!xrLite() || dt > 0.0182) return false; xrOdd = !xrOdd; return xrOdd; }      // このコマは、ドローン花火・題名・音の更新を休むか（毎秒55コマ以上出ているときだけ）
+
+    /* ---- 背景の明るさ：ふだんの画面は、描き終えてから明るさ（ACES・sRGB）を直している。VR では目へ直接描くので、背景の描き方の中で同じように直す。
+       TONE_MAPPING は、VR の描画先へ描くときだけ決まるので、ふだんの画面の色は変わらない ---- */
+    function xrTone(m, add) {
+      var f = m.fragmentShader, i = f.lastIndexOf('}'); if (i < 0) return;
+      m.fragmentShader = f.slice(0, i) + (add ? '\n#ifdef TONE_MAPPING\n  gl_FragColor = vec4(linearToOutputTexel(vec4(toneMapping(gl_FragColor.rgb * gl_FragColor.a), 1.0)).rgb, 1.0);\n#endif\n'
+        : '\n#ifdef TONE_MAPPING\n  gl_FragColor = vec4(linearToOutputTexel(vec4(toneMapping(gl_FragColor.rgb), 1.0)).rgb, gl_FragColor.a);\n#endif\n') + f.slice(i); m.needsUpdate = true;
+    }
+    [skyMat, bldgMat, smokePool.mat].forEach(function (m) { xrTone(m, false); });
+    lightMats.concat([moonMesh.material, venusMesh.material]).forEach(function (m) { xrTone(m, true); });
+
+    /* ---- 水面の反射（VR のノーマルモードだけ）：頭の位置から1回だけ、水面に映った像を描き、左右の目で使う（2コマに1回）。
+       像は、目の間隔を広げても水の表面に貼り付かず、花火と同じくらい奥に見えるように、水面より先の点（400m）で引く。
+       花火の粒は、直に見える花火と同じ明るさの決め方で描く（描画先を、VR の描画先と同じ扱いにする） ---- */
+    (function () {
+      var f = waterMat.fragmentShader, a = 'gl_FragColor = vec4(col, 1.0);', i = f.indexOf(a), j = f.lastIndexOf('}');
+      waterMat.fragmentShader = 'uniform mat4 uReflVP;\n' + f.slice(0, i) + '\n#ifdef TONE_MAPPING\n' + [
+        '  float edge9 = 1.0 - smoothstep(3900.0, 4750.0, length(vWorld.xz - vec2(836.0, 0.0))), fog9 = 0.0; vec3 deep9 = deep * edge9;',
+        '  #ifdef USE_FOG', '  fog9 = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); deep9 = mix(deep9, fogColor, fog9);', '  #endif',
+        '  vec3 out9 = linearToOutputTexel(vec4(toneMapping(deep9), 1.0)).rgb;',
+        '  if (uReflAmt > 0.001) {',
+        '    vec3 ray9 = normalize(vWorld - cameraPosition), far9 = vWorld + ray9 * 400.0; vec4 cp9 = uReflVP * vec4(far9.x, -far9.y, far9.z, 1.0);',
+        '    vec2 uv9 = cp9.xy / max(cp9.w, 0.001) + distort * 0.013;',
+        '    if (cp9.w > 0.0 && uv9.x > 0.001 && uv9.x < 0.999 && uv9.y > 0.001 && uv9.y < 0.999) {',
+        '      float fr9 = 0.22 + 0.78 * pow(1.0 - clamp(-ray9.y, 0.0, 1.0), 2.2), w9 = pow(clamp(fr9, 0.0, 1.0) * 0.92 * uReflAmt, 0.4545) * edge9 * (1.0 - fog9);',
+        '      out9 = mix(out9, texture2D(uReflTex, uv9).rgb * (0.91 + 0.06 * w2 + 0.03 * w3), w9);',
+        '    }', '  }', '  gl_FragColor = vec4(out9, 1.0);'].join('\n') + '\n#else\n  ' + f.slice(i, j) + '\n#endif\n' + f.slice(j);
+      waterMat.needsUpdate = true;
+    })();
+    var xrRT = null, xrRn = 0, xrRvp = new THREE.Matrix4(), xrCam = new THREE.PerspectiveCamera(), xrM = new THREE.Matrix4(), xrQt = new THREE.Quaternion(), xrSc = new THREE.Vector3(), xrHd = new THREE.Vector3();
+    function xrReflect(pf) {
+      var U = waterMat.uniforms, on = xrMode === 'vr' && densityMode !== 'light', C = renderer.xr.getCamera().cameras; U.uReflAmt.value = on ? 1 : 0; if (!on || !C.length || !C[0].viewport) return;
+      if (xrRn++ % 2 === 0 || !xrRT) {
+        /* 頭（両目の真ん中）の位置と向き → 水面で折り返したカメラ。視野は、両目ぶんより1割広く */
+        xrRig.updateWorldMatrix(true, false); xrHd.set(0, 0, 0); var tx = 0, ty = 0; C.forEach(function (c) { var P = c.projectionMatrix.elements; xrHd.add(xrA.setFromMatrixPosition(c.matrix)); tx = Math.max(tx, (1 + Math.abs(P[8])) / P[0]); ty = Math.max(ty, (1 + Math.abs(P[9])) / P[5]); });
+        xrHd.multiplyScalar(1 / C.length).applyMatrix4(xrRig.matrixWorld); tx = Math.min(3, tx * 1.1); ty = Math.min(3, ty * 1.1);
+        xrM.multiplyMatrices(xrRig.matrixWorld, C[0].matrix).decompose(xrA, xrQt, xrSc); xrA.set(0, 0, -1).applyQuaternion(xrQt); xrB.set(0, 1, 0).applyQuaternion(xrQt);
+        var px = C[0].viewport.w / 2 * C[0].projectionMatrix.elements[5] * 0.5, w = Math.round(Math.min(1400, 2 * tx * px)), h = Math.round(w * ty / tx), pr = w / 2 / tx;
+        if (xrRT && (Math.abs(xrRT.width - w) > 8 || Math.abs(xrRT.height - h) > 8)) { xrRT.dispose(); xrRT = null; }
+        if (!xrRT) { xrRT = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, type: THREE.UnsignedByteType }); xrRT.isXRRenderTarget = true; xrRT.texture.colorSpace = renderer.outputColorSpace; }
+        xrCam.position.set(xrHd.x, -xrHd.y, xrHd.z); xrCam.up.set(xrB.x, -xrB.y, xrB.z); xrCam.lookAt(xrHd.x + xrA.x, -(xrHd.y + xrA.y), xrHd.z + xrA.z);
+        xrCam.fov = 2 * Math.atan(ty) * 180 / Math.PI; xrCam.aspect = tx / ty; xrCam.near = camera.near; xrCam.far = camera.far; xrCam.updateProjectionMatrix(); xrCam.updateMatrixWorld(); xrCam.matrixWorldInverse.copy(xrCam.matrixWorld).invert();
+        xrRvp.copy(reflBiasM).multiply(xrCam.projectionMatrix).multiply(xrCam.matrixWorldInverse);
+        var size = function (v, W, H) { [sparkPool, shellPool, niagaraPool, smokePool].forEach(function (u) { u.setTime(T, v); if (W && u.mats) u.mats.forEach(function (m) { m.uniforms.uViewport.value.set(W, H); }); }); lightMats.forEach(function (m) { m.uniforms.uPixelFactor.value = v; }); };
+        var cur = renderer.getRenderTarget(), rv = xrRig.visible, wv = waterMesh.visible; size(pr, w, h); xrRig.visible = false; waterMesh.visible = false; renderer.xr.enabled = false; renderer.clippingPlanes = [reflPlane];
+        try { renderer.setRenderTarget(xrRT); renderer.render(scene, xrCam); } finally { renderer.clippingPlanes = []; renderer.xr.enabled = true; renderer.setRenderTarget(cur); xrRig.visible = rv; waterMesh.visible = wv; size(pf); }
+      }
+      U.uReflTex.value = xrRT.texture; U.uReflVP.value.copy(xrRvp);
+    }
+    function xrReflEnd() { waterMat.uniforms.uReflTex.value = reflRT.texture; if (xrRT) xrRT.dispose(); xrRT = null; xrRn = 0; }
     function xrStep(dt) {
       var xc = renderer.xr.getCamera();
       /* 点の大きさ・尾の長さの基準：片目の画素数と視野から */
       var e0 = xc.cameras && xc.cameras[0], P = e0 ? e0.projectionMatrix.elements : null;
       var ses = renderer.xr.getSession(), bl = ses && ses.renderState && ses.renderState.baseLayer;
-      var fbH = bl ? bl.framebufferHeight : 1800;
+      var fbH = e0 && e0.viewport && e0.viewport.w > 0 ? e0.viewport.w : bl ? bl.framebufferHeight : 1800;
+      xrEyes(xc.cameras || []); xrPace(dt);
       if (P && P[5] > 0) { xrPF = fbH / 2 * P[5]; camera.fov = 2 * Math.atan(1 / P[5]) * 180 / Math.PI; camera.aspect = P[5] / P[0]; }
       /* コントローラ */
       xrTurnCool = Math.max(0, xrTurnCool - dt);
@@ -21983,17 +22225,17 @@ var BW2 = 205, BH2 = 150;
       var opt = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
       navigator.xr.requestSession(mode === 'ar' ? 'immersive-ar' : 'immersive-vr', opt).then(function (ses) {
         xrMode = mode;
-        renderer.xr.setFramebufferScaleFactor(IS_QUEST2 ? 0.75 : 1.0);
-        if (renderer.xr.setFoveation) renderer.xr.setFoveation(IS_QUEST2 ? 1 : 0.5);
+        renderer.xr.setFramebufferScaleFactor(xrScale()); xrAttr.forEach(function (a) { a.antialias = mode !== 'ar'; });
         if (QrShow) QrShow.settle();
         xrSaved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), tgt: controls ? controls.target.clone() : null,
                     cam: camState(), dynq: DYNQ, refl: waterMat.uniforms.uReflAmt.value, fog: scene.fog.density, mode: densityMode };
         camSuspend(); if (controls) controls.enabled = false;
-        DYNQ = IS_QUEST2 ? 0.5 : 0.7;                                  // 粒の量を抑える（Quest 2 はさらに軽く）
-        if (IS_QUEST2 && densityMode !== 'light') setDensityMode('light');
+        /* 初期設定は軽量モード（ユーザー要望）。ふだんの画面のモードは、終わると戻る。日付を切り替えて入り直したときだけ、直前のモードと観る場所を引き継ぐ */
+        var keep9 = ''; try { keep9 = sessionStorage.getItem('hanabi.xrKeep') || ''; sessionStorage.removeItem('hanabi.xrKeep'); } catch (e) {}
+        var want9 = keep9[0] === 'N' && !IS_QUEST2 ? 'normal' : 'light'; if (densityMode !== want9) setDensityMode(want9); xrRate0 = xrHz = 0; xrQuality();
         waterMat.uniforms.uReflAmt.value = 0;
         camera.position.set(0, 0, 0); camera.quaternion.identity(); xrRig.add(camera);
-        xrGo(0);
+        xrGo(+keep9[1] || 0);
         if (mode === 'ar') {   // AR：現実の景色に花火だけを重ねる（空・地面・街・橋などは隠す）
           var keep = [sparkPool.points, shellPool.points, niagaraPool.points, smokePool.points, xrRig];
           xrHidden = [];
@@ -22002,10 +22244,11 @@ var BW2 = 205, BH2 = 150;
         }
         xrSaved.para = paraOn(); XrUi.begin(ses);
         ses.addEventListener('end', xrEnd);
-        return renderer.xr.setSession(ses);
+        return renderer.xr.setSession(ses).then(xrQuality);
       }).catch(function (e) { if (xrSaved) xrEnd(); alert((LANG === 'en' ? 'Could not start ' : '開始できませんでした：') + (e && e.message ? e.message : e)); });
     }
     function xrEnd() {
+      xrReflEnd();
       xrHidden.forEach(function (o) { o.visible = true; }); xrHidden = [];
       scene.attach(camera);
       if (xrSaved) {
@@ -22972,6 +23215,7 @@ var BW2 = 205, BH2 = 150;
         MOTION.step();      // 端末の向き：場所と向きが決まったあとに重ねる
         }
         PHOTO.frame();
+        var rest9 = xrMode && xrRest(dt); if (!rest9) {
         refreshCaption();
         (function () {   // 演目が切り替わったら、その始まりにファンファーレ（早送り・飛ばしたときは鳴らさない）
           var ai = actIndexAt(T);
@@ -22981,7 +23225,9 @@ var BW2 = 205, BH2 = 150;
         DroneShow.update(); paraLook(); ParaDrone.update(); ParaLyric.update(); seaAim(); for (var se in SEA_EV) SEA_EV[se].update(); seaGround(); seaSmall(); ParaFin.update(); QrShow.update();
         PhxMusic.tick();   // フェニックスのBGM（部の切り替え・途中再生・停止）
         Audio3D.update();   // 音響の維持（AudioContextの復帰確認と環境音の床のゲイン維持）
+        }
         if (xrMode === 'ar') { if (moonMesh) moonMesh.visible = venusMesh.visible = false; for (var sk9 in SKY_PLANETS) SKY_PLANETS[sk9].visible = false; }
+        if (renderer.xr.isPresenting) xrReflect(pf);
         if (renderer.xr.isPresenting) renderer.render(scene, camera);   // XR：ヘッドセットの左右の目へ（後処理なし）
         else if (stereoOn) { renderStereo(); sbsMirrorSync(false); }
         else { if (composer) composer.render(); else renderer.render(scene, camera); QrShow.draw(camera); }
