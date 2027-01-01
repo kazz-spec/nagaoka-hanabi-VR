@@ -696,11 +696,11 @@
       reflCam.updateMatrixWorld();
       reflVP.copy(reflBiasM).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
     }
-    var NO_REFL = [];      // 水面に映さないもの
-    function hideRefl() { var L = NO_REFL.filter(function (o) { return o.visible; }); L.forEach(function (o) { o.visible = false; }); return function () { L.forEach(function (o) { o.visible = true; }); }; }
+    var NO_REFL = [];      // 軽量モードと VR・AR で、水面に映さないもの（曲中のドローン花火）
+    function hideRefl() { if (densityMode !== 'light' && !renderer.xr.isPresenting) return function () {}; var L = NO_REFL.filter(function (o) { return o.visible; }); L.forEach(function (o) { o.visible = false; }); return function () { L.forEach(function (o) { o.visible = true; }); }; }
     function renderReflection(pf) {
       if (renderer.xr.isPresenting) return;   // XR 中は反射パスを省く
-      /* 軽量モードでは、扇・アーチ・噴水と、頭玉・登玉の先頭だけを映す
+      /* どのモードでも、扇・アーチ・噴水と、頭玉・登玉の先頭だけを映す
          （ユーザー要望）。尾・登玉の火の粉・ナイアガラ・煙は、反射パスを
          描く間だけ隠し、描き終わったら元に戻す。水面側の反射量（uReflAmt）は
          全モード共通で有効のまま。
@@ -713,11 +713,7 @@
       if (reflFrame % step !== 0) return;
       updateReflectionCamera();
       if (typeof waterMesh !== 'undefined' && waterMesh) waterMesh.visible = false;
-      var lightMode = (densityMode === 'light');
-      if (lightMode) {
-        lightRefl(true);
-        if (smokePool.points) smokePool.points.visible = false;
-      }
+      lightRefl(true);
       var pfR = pf * REFL_SCALE;
       sparkPool.setTime(T, pfR); shellPool.setTime(T, pfR);
       niagaraPool.setTime(T, pfR); smokePool.setTime(T, pfR);
@@ -727,10 +723,7 @@
       renderer.render(scene, reflCam); back9();
       renderer.setRenderTarget(null);
       renderer.clippingPlanes = [];
-      if (lightMode) {
-        lightRefl(false);
-        if (smokePool.points) smokePool.points.visible = (smokeOn && densityMode !== 'light');   // 軽量モードでは煙は常時OFFなので反射パス後も非表示のまま
-      }
+      lightRefl(false);
       if (typeof waterMesh !== 'undefined' && waterMesh) waterMesh.visible = true;
     }
 
@@ -2797,19 +2790,21 @@
       }
       if (n > 200 && this.bEnd && testMode && stereoOn) n = thinSbs(this, SL, n);      // 通常・軽量とも
       else if (n > 200 && this.bEnd && testMode && (densityMode === 'light' || n > 40000)) n = thinTails(this, SL, n);      // とても粒の多い玉（正三尺玉の型）は、通常モードでも尾の火の粉を1つおきに
-      if (this === sparkPool && densityMode === 'light') reflMark(this, SL, n);
+      if (this === sparkPool) reflMark(this, SL, n);
       if (this.bEnd) for (var e9 = 0; e9 < n; e9++) { var s9 = SL[e9], b9 = s9 >> 6, t9 = this.birth[s9] + this.life[s9]; if (this.bEnd[b9] > 1e8) { if (t9 > this.bHold[b9]) this.bHold[b9] = t9; } else if (t9 > this.bEnd[b9]) this.bEnd[b9] = t9; }
       if (!this.bEnd) for (var e8 = 0; e8 < n; e8++) { var t8 = this.birth[SL[e8]] + this.life[SL[e8]]; if (!(t8 <= this.endAll)) this.endAll = t8; }
       if (this.bEnd) for (e9 = 0; e9 < SL.length; e9++) { b9 = SL[e9] >> 6; if (this.bEnd[b9] > 1e8) this.bEnd[b9] = this.bHold[b9]; }      // 書き終えるまで取っておいた区画を、本当の終わりの時刻に
       this.flush();
     };
-    /* 軽量モードの水面反射用の印：頭玉（扇・アーチ・噴水の粒も）はそのまま、尾の粒は大きさを負に、登玉の火の粉はさらに 4000 を引く */
+    /* 水面の反射用の印：頭玉（扇・アーチ・噴水の粒も）はそのまま、尾の粒は大きさを負に、登玉の火の粉はさらに 4000 を引く */
     function reflMark(S, SL, n) {
       var Z = S.size, P = S.pos, V = S.vel, B = S.birth, D = S.seed, h = -1, i, q, a, b; if (S.rise) { for (i = 0; i < n; i++) Z[SL[i]] = -4000 - Math.abs(Z[SL[i]]); return; }
       for (i = 0; i < n; i++) { q = SL[i]; a = q * 3; b = h * 3; if (h >= 0 && D[q] === D[h] && V[a] === V[b] && V[a + 1] === V[b + 1] && V[a + 2] === V[b + 2] && P[a + 1] === P[b + 1] && P[a] === P[b] && B[q] > B[h] + 0.004) Z[q] = -Math.abs(Z[q]); else h = q; }
     }
-    var ribV9 = false;
-    function lightRefl(on, xr) { sparkPool.mats[0].uniforms.uSel.value = on ? (xr ? 2 : 1) : 0; if (Rib.mesh) { if (on) { ribV9 = Rib.mesh.visible; Rib.mesh.visible = false; } else Rib.mesh.visible = ribV9; } niagaraPool.points.visible = !on; }      // 水面の像を描く間だけ、頭玉などにしぼる
+    var ribV9 = false, nia9 = true, smk9 = false, nln9 = null;
+    function lightRefl(on, xr) { sparkPool.mats[0].uniforms.uSel.value = on ? (xr ? 2 : 1) : 0; if (Rib.mesh) { if (on) { ribV9 = Rib.mesh.visible; Rib.mesh.visible = false; } else Rib.mesh.visible = ribV9; }
+      if (on) { nln9 = [niagaraLineGroup, niagaraLineGroupOte].filter(function (o) { return o.visible; }); nln9.forEach(function (o) { o.visible = false; }); } else if (nln9) { nln9.forEach(function (o) { o.visible = true; }); nln9 = null; }      // 橋の上のナイアガラの火の線
+      if (on) { nia9 = niagaraPool.points.visible; smk9 = smokePool.points.visible; niagaraPool.points.visible = smokePool.points.visible = false; } else { niagaraPool.points.visible = nia9; smokePool.points.visible = smk9; } }      // 水面の像を描く間だけ、頭玉などにしぼる
     /* 尾の複製（頭と同じ位置・速度・種で、遅れて生まれる粒の並び）を見つけて、星が通った場所に残る火の粉に変える。
        0.45秒より短い尾はそのまま（星にくっついて見える）。川や橋から打ち上がる噴水・扇などは対象外 */
     function flashGrains(L) {
@@ -4861,7 +4856,7 @@
         sparkPool.misc[p4 + 2] = twk; sparkPool.misc[p4 + 3] = bright * bb * (useTip ? 1.3 : 1);   // 先端は少し明るくして色の違いを読ませる
         sparkPool.birth[j] = T + bd;
         sparkPool.life[j] = opt.syncGhostDeath ? Math.max(0.05, lifeJ - bd) : lifeJ;   // syncGhostDeath（椰子・No.24・No.25・正三尺玉で使用）：軌跡コピーの寿命から出生遅延 bd を差し引き、尾も頭と同時に消えるようにする。正三尺玉では lifeJ が opt.lifeCap で 12.4秒に張り付くため、尾の絶対消滅時刻（出生 T+bd ＋ 寿命 lifeJ−bd）も頭と同じ最大12.4秒になり、青色点滅の終了後に尾だけが残ることはない
-        sparkPool.size[j] = sz * (0.8 + seedJ * 0.45) * (phase === 0 ? 1 : (1 - 0.07 * phase));
+        sparkPool.size[j] = sz * (0.8 + seedJ * 0.45) * (phase === 0 ? 1 : opt.tailW ? opt.tailW[0] + (1 - opt.tailW[0]) * Math.exp(-phase / opt.tailW[1]) : (1 - 0.07 * phase));
         sparkPool.seed[j] = seedJ;
         cnt++;
       });
@@ -11251,8 +11246,8 @@
     function burstGinkanCore(x, y, z, bias, v) {
       var core = GINKAN_CORES[((v | 0) % GINKAN_CORES.length + GINKAN_CORES.length) % GINKAN_CORES.length];
       burstSphere(x, y, z, { count: 120, radius: 125, drag: 0.40, tReach: 2.2, life: 5.2, grav: 3.4, noSmooth: true,   // 外：白銀の太い尾の弧（少なめ・長い尾）
-        colors: [[0.98, 0.96, 0.92], [0.90, 0.92, 1.0]], coreColor: WHITE, bright: 2.2, size: 1.8,
-        ghosts: 90, trailStep: 0.04, ghostDecay: 0.975, syncGhostDeath: true, bias: bias });
+        colors: [[0.98, 0.96, 0.92], [0.90, 0.92, 1.0]], coreColor: WHITE, bright: 2.5, size: densityMode === 'light' ? 2.2 : 2.4, tailW: densityMode === 'light' ? [0.66, 0.3] : [0.42, 15],   // 頭玉と尾の太さを、ほかの花火にそろえる（ユーザー要望。先頭が頭玉の大きさで、尾は後ろへなめらかに細く）
+        ghosts: 60, trailStep: 0.04, ghostDecay: 0.965, syncGhostDeath: true, bias: bias });
       burstSphere(x, y, z, { count: 1100, radius: 46, drag: 0.5, tReach: 1.4, life: 5.0, grav: 0.6,     // 中：色の濃い芯（密に明るく長く）
         colors: core, coreColor: [1.0, 0.95, 0.9], bright: 2.1, size: 1.4, ghosts: 3, trailStep: 0.04, bias: bias, boomScale: 0.1 });
     }
@@ -13693,7 +13688,8 @@
         /* のぼりの尾：玉のすぐ後ろに続く、切れ目のない1本の光の筋。先は白く明るく、後ろほど細く消える */
         /* のぼり玉の尾：線ではなく、のぼる途中でこぼれた火の粉の集まり。火の粉はその場に取り残され、散りながら落ち、ちらちら光って消える。
            頭のすぐ下だけは、燃えている光がにじんで短くつながる */
-        function riser(sh, c, len, size, keep, thin) {      // keep：尾が残る秒（太い金の昇り尾など）
+        function riser(sh, c, len, size, keep, thin) { sparkPool.rise = 1; try { riser1(sh, c, len, size, keep, thin); } finally { sparkPool.rise = 0; } }
+        function riser1(sh, c, len, size, keep, thin) {      // keep：尾が残る秒（太い金の昇り尾など）
           var fu = sh.fuse, big = size / 1.6, q = (typeof DYNQ === 'number' ? DYNQ : 1) * (MOBILE ? 0.55 : 1), n = Math.max(10, Math.round(fu * (34 + 58 * size) * q * (keep && !thin ? 2.6 : thin ? 1.6 : 1) * (testMode ? 1 : 0.62))), hot = [0, 1, 2].map(function (h) { return c[h] + (1 - c[h]) * 0.55; }), emb = [Math.min(1, c[0] * 0.80 + 0.12), c[1] * 0.50, c[2] * 0.34], sw = rnd() * 6.28, i = 0;
           sparkPool.spawn(n, function (j) {
             var u = (i++ + rnd()) / n, t = 0.04 + u * (fu - 0.08), f = sh.rk ? (1 - Math.exp(-sh.rk * t)) / sh.rk : t, e = sh.rk ? Math.exp(-sh.rk * t) : 1, p3 = j * 3, p4 = j * 4, r = rnd(), sp = 0.10 + 0.16 * rnd(), jt = 2.4 + 3.6 * big, a = rnd() * 6.283, m = Math.sqrt(rnd()) * jt, L1 = (0.32 + 1.35 * r * r * r) * (0.55 + 0.45 * len) * (1 - 0.35 * u); if (keep) { L1 = keep * (thin ? 0.65 + 0.45 * rnd() : 0.35 + 0.75 * rnd()); m *= thin ? 0.16 : 0.55 + 0.5 * rnd(); if (thin) sp *= 0.3; } if (paraOn()) L1 = Math.min(L1, (0.4 + 0.7 * r) * 60 / Math.max(20, sh.vy * e - 9.8 * sh.rg * t));      // thin：細く明るさのそろった筋（右岸の動画の昇り尾）
@@ -22498,7 +22494,7 @@ var BW2 = 205, BH2 = 150;
         var back9 = hideRefl(); try { renderer.setRenderTarget(xrRT); if (li) {
           var ac9 = renderer.autoClear, cm9 = Comet.mesh; renderer.clear(); renderer.autoClear = false; lightRefl(true, true);
           try { renderer.render(sparkPool.points, xrCam); if (shells.length) renderer.render(shellPool.points, xrCam); if (cm9 && cm9.visible) renderer.render(cm9, xrCam); } finally { lightRefl(false); renderer.autoClear = ac9; }
-        } else renderer.render(scene, xrCam); } finally { back9(); renderer.clippingPlanes = []; renderer.xr.enabled = true; renderer.setRenderTarget(cur); xrRig.visible = rv; waterMesh.visible = wv; size(pf); }
+        } else { lightRefl(true); try { renderer.render(scene, xrCam); } finally { lightRefl(false); } } } finally { back9(); renderer.clippingPlanes = []; renderer.xr.enabled = true; renderer.setRenderTarget(cur); xrRig.visible = rv; waterMesh.visible = wv; size(pf); }
       }
       U.uReflTex.value = xrRT.texture; U.uReflVP.value.copy(xrRvp);
     }
@@ -23075,7 +23071,7 @@ var BW2 = 205, BH2 = 150;
         var one = function (cam, tm, to, m) { r.setRenderTarget(tm); r.clear(true, false, false); POOLS.forEach(function (u) { r.setRenderTarget(tm); r.render(u.points, cam); }); blit(r, addMat, tm.texture, self.wt * (m || 1), to); };
         for (; k > 0 && this.i < this.n; k--, this.i++) {
           var t = Math.max(0, T - this.i * this.dt); bk.value.x = this.R; POOLS.forEach(function (u) { u.setTime(t, self.pf); }); one(camera, this.tm, this.ac);
-          if (this.i % 3 === 0 || this.n < 9) { var li9 = densityMode === 'light'; bk.value.x = this.R * this.rh / this.h; POOLS.forEach(function (u) { u.setTime(t, self.pfS * REFL_SCALE); }); if (li9) lightRefl(true); one(reflCam, this.rt, this.ra, this.n < 9 ? 1 : Math.min(3, this.n - this.i)); if (li9) lightRefl(false); }
+          if (this.i % 3 === 0 || this.n < 9) { bk.value.x = this.R * this.rh / this.h; POOLS.forEach(function (u) { u.setTime(t, self.pfS * REFL_SCALE); }); lightRefl(true); one(reflCam, this.rt, this.ra, this.n < 9 ? 1 : Math.min(3, this.n - this.i)); lightRefl(false); }
         }
         camera.layers.mask = cm; reflCam.layers.mask = rm; r.autoClear = ac; r.setClearColor(cc, ca); r.setRenderTarget(null); bk.value.x = b0; setPF(T, this.pf); if (own) split(false);
       };
