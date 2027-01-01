@@ -2657,6 +2657,7 @@
       '  vHalfS = max(pSize * 0.5, 0.001);',
       '  vCrisp = uNiagara > 0.5 || aFx.z > -0.1 || aFx.z < -0.9 ? 0.0 : max(smoothstep(0.18, 0.75, tcA), smoothstep(0.05, 0.35, age)) * (1.0 - smoothstep(4.0, 5.5, aS9));',   // 0＝開いた直後の柔らかい光、1＝くっきり
       '  if (uSel > 0.5 && (ri9 > 0.5 || (aSize < 0.0 && position.y >= 45.0))) valid = 0.0;',
+      '  if (uSel > 1.5) vAlpha *= 0.42;',
       '  gl_PointSize = pSize * valid;',
       '  gl_Position = projectionMatrix * (modelViewMatrix * vec4(posC, 1.0));',
       '  if (valid < 0.5) gl_Position = vec4(0.0, 0.0, -3.0, 1.0);',
@@ -2796,7 +2797,7 @@
       }
       if (n > 200 && this.bEnd && testMode && stereoOn) n = thinSbs(this, SL, n);      // 通常・軽量とも
       else if (n > 200 && this.bEnd && testMode && (densityMode === 'light' || n > 40000)) n = thinTails(this, SL, n);      // とても粒の多い玉（正三尺玉の型）は、通常モードでも尾の火の粉を1つおきに
-      if (this === sparkPool && densityMode === 'light' && !renderer.xr.isPresenting) reflMark(this, SL, n);
+      if (this === sparkPool && densityMode === 'light') reflMark(this, SL, n);
       if (this.bEnd) for (var e9 = 0; e9 < n; e9++) { var s9 = SL[e9], b9 = s9 >> 6, t9 = this.birth[s9] + this.life[s9]; if (this.bEnd[b9] > 1e8) { if (t9 > this.bHold[b9]) this.bHold[b9] = t9; } else if (t9 > this.bEnd[b9]) this.bEnd[b9] = t9; }
       if (!this.bEnd) for (var e8 = 0; e8 < n; e8++) { var t8 = this.birth[SL[e8]] + this.life[SL[e8]]; if (!(t8 <= this.endAll)) this.endAll = t8; }
       if (this.bEnd) for (e9 = 0; e9 < SL.length; e9++) { b9 = SL[e9] >> 6; if (this.bEnd[b9] > 1e8) this.bEnd[b9] = this.bHold[b9]; }      // 書き終えるまで取っておいた区画を、本当の終わりの時刻に
@@ -2808,7 +2809,7 @@
       for (i = 0; i < n; i++) { q = SL[i]; a = q * 3; b = h * 3; if (h >= 0 && D[q] === D[h] && V[a] === V[b] && V[a + 1] === V[b + 1] && V[a + 2] === V[b + 2] && P[a + 1] === P[b + 1] && P[a] === P[b] && B[q] > B[h] + 0.004) Z[q] = -Math.abs(Z[q]); else h = q; }
     }
     var ribV9 = false;
-    function lightRefl(on) { sparkPool.mats[0].uniforms.uSel.value = on ? 1 : 0; if (Rib.mesh) { if (on) { ribV9 = Rib.mesh.visible; Rib.mesh.visible = false; } else Rib.mesh.visible = ribV9; } niagaraPool.points.visible = !on; }      // 水面の像を描く間だけ、頭玉などにしぼる
+    function lightRefl(on, xr) { sparkPool.mats[0].uniforms.uSel.value = on ? (xr ? 2 : 1) : 0; if (Rib.mesh) { if (on) { ribV9 = Rib.mesh.visible; Rib.mesh.visible = false; } else Rib.mesh.visible = ribV9; } niagaraPool.points.visible = !on; }      // 水面の像を描く間だけ、頭玉などにしぼる
     /* 尾の複製（頭と同じ位置・速度・種で、遅れて生まれる粒の並び）を見つけて、星が通った場所に残る火の粉に変える。
        0.45秒より短い尾はそのまま（星にくっついて見える）。川や橋から打ち上がる噴水・扇などは対象外 */
     function flashGrains(L) {
@@ -3009,7 +3010,7 @@
           '  vec4 mv = modelViewMatrix * vec4(pos, 1.0); float dist = max(1.0, -mv.z);',
           '  float hp = aSize * (0.75 + vSeed * 0.5) * (1.0 - 0.35 * age) * uPixelFactor / dist;',
           '  float R = clamp(hp * 0.95, 1.5, 46.0); vAlpha *= clamp(hp / 1.7, 0.55, 1.0);',
-          '  float T9 = min(aTl.x, tcA); vec4 cH = projectionMatrix * mv, cE = projectionMatrix * modelViewMatrix * vec4(PT(max(tcA - T9, 0.0)), 1.0);',
+          '  float T9 = min(aTl.x, tcA) * (uSel > 0.5 ? 0.06 : 1.0); vec4 cH = projectionMatrix * mv, cE = projectionMatrix * modelViewMatrix * vec4(PT(max(tcA - T9, 0.0)), 1.0);',
           '  vec2 hv = uViewport * 0.5; float L = max(length((cH.xy / max(cH.w, 0.001) - cE.xy / max(cE.w, 0.001)) * hv), 0.01);',
           '  float s = position.x < 1.5 ? (position.x < 0.5 ? 0.0 : min(1.3 * R / L, 0.45)) : position.x < 2.5 ? 0.62 : 1.0;',      // 4段：頭の先／頭のうしろ／尾の中ほど／尾の先
           '  float q0 = max(tcA - T9 * s, 0.0), dq = max(0.03, T9 * 0.12);',
@@ -3056,7 +3057,7 @@
         return w;
       }
       function clear() { if (!mesh) return; end.fill(-1e9); open = -1; hi = 0; for (var i = 0; i < CAP; i++) A.aLf[4 * i] = -1e7; at.aLf.needsUpdate = true; mesh.visible = false; }
-      return { take: take, clear: clear, stat: function () { var c = 0; if (mesh) for (var i = 0; i < CAP; i++) if (A.aLf[4 * i] <= T && A.aLf[4 * i] + A.aLf[4 * i + 1] > T) c++; return { 星: c, 描く枚数: mesh ? mesh.geometry.instanceCount : 0 }; } };
+      return { take: take, clear: clear, stat: function () { var c = 0; if (mesh) for (var i = 0; i < CAP; i++) if (A.aLf[4 * i] <= T && A.aLf[4 * i] + A.aLf[4 * i + 1] > T) c++; return { 星: c, 描く枚数: mesh ? mesh.geometry.instanceCount : 0 }; }, get mesh() { return mesh; } };
     })();
     /* ナイアガラ専用プール：実像はシャープなストリーク粒。
        川面の映り込みは水面の平面反射（ミラー描画）が担う */
@@ -22350,7 +22351,7 @@ var BW2 = 205, BH2 = 150;
        花火の粒は、直に見える花火と同じ明るさの決め方で描く（描画先を、VR の描画先と同じ扱いにする） ---- */
     (function () {
       var f = waterMat.fragmentShader, a = 'gl_FragColor = vec4(col, 1.0);', i = f.indexOf(a), j = f.lastIndexOf('}');
-      waterMat.fragmentShader = 'uniform mat4 uReflVP;\n' + f.slice(0, i) + '\n#ifdef TONE_MAPPING\n' + [
+      waterMat.uniforms.uReflAdd = { value: 0 }; waterMat.fragmentShader = 'uniform mat4 uReflVP; uniform float uReflAdd;\n' + f.slice(0, i) + '\n#ifdef TONE_MAPPING\n' + [
         '  float edge9 = 1.0 - smoothstep(3900.0, 4750.0, length(vWorld.xz - vec2(836.0, 0.0))), fog9 = 0.0; vec3 deep9 = deep * edge9;',
         '  #ifdef USE_FOG', '  fog9 = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); deep9 = mix(deep9, fogColor, fog9);', '  #endif',
         '  vec3 out9 = linearToOutputTexel(vec4(toneMapping(deep9), 1.0)).rgb;',
@@ -22359,19 +22360,32 @@ var BW2 = 205, BH2 = 150;
         '    vec2 uv9 = cp9.xy / max(cp9.w, 0.001) + distort * 0.013;',
         '    if (cp9.w > 0.0 && uv9.x > 0.001 && uv9.x < 0.999 && uv9.y > 0.001 && uv9.y < 0.999) {',
         '      float fr9 = 0.22 + 0.78 * pow(1.0 - clamp(-ray9.y, 0.0, 1.0), 2.2), w9 = pow(clamp(fr9, 0.0, 1.0) * 0.92 * uReflAmt, 0.4545) * edge9 * (1.0 - fog9);',
-        '      out9 = mix(out9, texture2D(uReflTex, uv9).rgb * (0.91 + 0.06 * w2 + 0.03 * w3), w9);',
+        '      vec3 rf9 = texture2D(uReflTex, uv9).rgb * (0.91 + 0.06 * w2 + 0.03 * w3); out9 = uReflAdd > 0.5 ? out9 + rf9 * w9 : mix(out9, rf9, w9);',
         '    }', '  }', '  gl_FragColor = vec4(out9, 1.0);'].join('\n') + '\n#else\n  ' + f.slice(i, j) + '\n#endif\n' + f.slice(j);
       waterMat.needsUpdate = true;
     })();
+    /* AR：川の位置に、映った光だけを足す面（光の無い所は、現実の景色がそのまま見える） */
+    var arWater = (function () {
+      var f = waterMat.fragmentShader, u = waterMat.uniforms, a = f.indexOf('  float w1 ='), b = f.indexOf('  vec3 col = deep;');
+      var m = new THREE.Mesh(waterMesh.geometry, new THREE.ShaderMaterial({ uniforms: { uTime: u.uTime, uReflTex: u.uReflTex, uReflVP: u.uReflVP, uReflAmt: u.uReflAmt }, vertexShader: 'varying vec3 vWorld; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader: 'uniform float uTime; uniform sampler2D uReflTex; uniform float uReflAmt; uniform mat4 uReflVP; varying vec3 vWorld;\nvoid main(){ vec2 p = vWorld.xz;\n' + f.slice(a, b) + [
+          '  vec3 ray9 = normalize(vWorld - cameraPosition), far9 = vWorld + ray9 * 400.0; vec4 cp9 = uReflVP * vec4(far9.x, -far9.y, far9.z, 1.0); vec2 uv9 = cp9.xy / max(cp9.w, 0.001) + distort * 0.013;',
+          '  if (cp9.w <= 0.0 || uv9.x < 0.001 || uv9.x > 0.999 || uv9.y < 0.001 || uv9.y > 0.999) discard;',
+          '  vec3 c = texture2D(uReflTex, uv9).rgb * (0.91 + 0.06 * w2 + 0.03 * w3) * pow(clamp(0.22 + 0.78 * pow(1.0 - clamp(-ray9.y, 0.0, 1.0), 2.2), 0.0, 1.0) * 0.92 * uReflAmt, 0.4545) * (1.0 - smoothstep(3900.0, 4750.0, length(vWorld.xz - vec2(836.0, 0.0))));',
+          '  float g = max(c.r, max(c.g, c.b)); if (g < 0.012) discard; gl_FragColor = vec4(c, g); }'].join('\n'),
+        transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, blending: THREE.AdditiveBlending }));
+      m.renderOrder = 1; m.visible = false; m.frustumCulled = false; scene.add(m); return m;
+    })();
+    function xrBusy() { var c = Comet.mesh; return sparkPool.used() > 0 || shells.length > 0 || !!(c && c.visible && c.geometry.instanceCount); }      // 花火が出ているか
     var xrRT = null, xrRn = 0, xrRvp = new THREE.Matrix4(), xrCam = new THREE.PerspectiveCamera(), xrM = new THREE.Matrix4(), xrQt = new THREE.Quaternion(), xrSc = new THREE.Vector3(), xrHd = new THREE.Vector3();
     function xrReflect(pf) {
-      var U = waterMat.uniforms, on = xrMode === 'vr' && densityMode !== 'light', C = renderer.xr.getCamera().cameras; U.uReflAmt.value = on ? 1 : 0; if (!on || !C.length || !C[0].viewport) return;
-      if (xrRn++ % 2 === 0 || !xrRT) {
+      var U = waterMat.uniforms, li = densityMode === 'light', on = li ? xrBusy() : xrMode === 'vr', C = renderer.xr.getCamera().cameras; U.uReflAmt.value = on ? 1 : 0; U.uReflAdd.value = li ? 1 : 0; arWater.visible = on && li && xrMode === 'ar' && !!xrRT; if (!on || !C.length || !C[0].viewport) return;
+      if (xrRn++ % (li && !XR_PC ? 3 : 2) === 0 || !xrRT) {
         /* 頭（両目の真ん中）の位置と向き → 水面で折り返したカメラ。視野は、両目ぶんより1割広く */
         xrRig.updateWorldMatrix(true, false); xrHd.set(0, 0, 0); var tx = 0, ty = 0; C.forEach(function (c) { var P = c.projectionMatrix.elements; xrHd.add(xrA.setFromMatrixPosition(c.matrix)); tx = Math.max(tx, (1 + Math.abs(P[8])) / P[0]); ty = Math.max(ty, (1 + Math.abs(P[9])) / P[5]); });
         xrHd.multiplyScalar(1 / C.length).applyMatrix4(xrRig.matrixWorld); tx = Math.min(3, tx * 1.1); ty = Math.min(3, ty * 1.1);
         xrM.multiplyMatrices(xrRig.matrixWorld, C[0].matrix).decompose(xrA, xrQt, xrSc); xrA.set(0, 0, -1).applyQuaternion(xrQt); xrB.set(0, 1, 0).applyQuaternion(xrQt);
-        var px = C[0].viewport.w / 2 * C[0].projectionMatrix.elements[5] * 0.5, w = Math.round(Math.min(1400, 2 * tx * px)), h = Math.round(w * ty / tx), pr = w / 2 / tx;
+        var px = C[0].viewport.w / 2 * C[0].projectionMatrix.elements[5] * (li ? 0.36 : 0.5), w = Math.round(Math.min(li ? 900 : 1400, 2 * tx * px)), h = Math.round(w * ty / tx), pr = w / 2 / tx;
         if (xrRT && (Math.abs(xrRT.width - w) > 8 || Math.abs(xrRT.height - h) > 8)) { xrRT.dispose(); xrRT = null; }
         if (!xrRT) { xrRT = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, type: THREE.UnsignedByteType }); xrRT.isXRRenderTarget = true; xrRT.texture.colorSpace = renderer.outputColorSpace; }
         xrCam.position.set(xrHd.x, -xrHd.y, xrHd.z); xrCam.up.set(xrB.x, -xrB.y, xrB.z); xrCam.lookAt(xrHd.x + xrA.x, -(xrHd.y + xrA.y), xrHd.z + xrA.z);
@@ -22379,11 +22393,14 @@ var BW2 = 205, BH2 = 150;
         xrRvp.copy(reflBiasM).multiply(xrCam.projectionMatrix).multiply(xrCam.matrixWorldInverse);
         var size = function (v, W, H) { [sparkPool, shellPool, niagaraPool, smokePool].forEach(function (u) { u.setTime(T, v); if (W && u.mats) u.mats.forEach(function (m) { m.uniforms.uViewport.value.set(W, H); }); }); lightMats.forEach(function (m) { m.uniforms.uPixelFactor.value = v; }); };
         var cur = renderer.getRenderTarget(), rv = xrRig.visible, wv = waterMesh.visible; size(pr, w, h); xrRig.visible = false; waterMesh.visible = false; renderer.xr.enabled = false; renderer.clippingPlanes = [reflPlane];
-        var back9 = hideRefl(); try { renderer.setRenderTarget(xrRT); renderer.render(scene, xrCam); } finally { back9(); renderer.clippingPlanes = []; renderer.xr.enabled = true; renderer.setRenderTarget(cur); xrRig.visible = rv; waterMesh.visible = wv; size(pf); }
+        var back9 = hideRefl(); try { renderer.setRenderTarget(xrRT); if (li) {
+          var ac9 = renderer.autoClear, cm9 = Comet.mesh; renderer.clear(); renderer.autoClear = false; lightRefl(true, true);
+          try { renderer.render(sparkPool.points, xrCam); if (shells.length) renderer.render(shellPool.points, xrCam); if (cm9 && cm9.visible) renderer.render(cm9, xrCam); } finally { lightRefl(false); renderer.autoClear = ac9; }
+        } else renderer.render(scene, xrCam); } finally { back9(); renderer.clippingPlanes = []; renderer.xr.enabled = true; renderer.setRenderTarget(cur); xrRig.visible = rv; waterMesh.visible = wv; size(pf); }
       }
       U.uReflTex.value = xrRT.texture; U.uReflVP.value.copy(xrRvp);
     }
-    function xrReflEnd() { waterMat.uniforms.uReflTex.value = reflRT.texture; if (xrRT) xrRT.dispose(); xrRT = null; xrRn = 0; }
+    function xrReflEnd() { arWater.visible = false; waterMat.uniforms.uReflAdd.value = 0; waterMat.uniforms.uReflTex.value = reflRT.texture; if (xrRT) xrRT.dispose(); xrRT = null; xrRn = 0; }
     function xrStep(dt) {
       var xc = renderer.xr.getCamera();
       /* 点の大きさ・尾の長さの基準：片目の画素数と視野から */
