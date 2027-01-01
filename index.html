@@ -700,8 +700,8 @@
     function hideRefl() { if (densityMode !== 'light' && !renderer.xr.isPresenting) return function () {}; var L = NO_REFL.filter(function (o) { return o.visible; }); L.forEach(function (o) { o.visible = false; }); return function () { L.forEach(function (o) { o.visible = true; }); }; }
     function renderReflection(pf) {
       if (renderer.xr.isPresenting) return;   // XR 中は反射パスを省く
-      /* どのモードでも、扇・アーチ・噴水と、頭玉・登玉の先頭だけを映す
-         （ユーザー要望）。尾・登玉の火の粉・ナイアガラ・煙は、反射パスを
+      /* どのモードでも、扇・アーチ・噴水と、頭玉・登玉の先頭、ナイアガラだけを映す
+         （ユーザー要望）。尾・登玉の火の粉・煙は、反射パスを
          描く間だけ隠し、描き終わったら元に戻す。水面側の反射量（uReflAmt）は
          全モード共通で有効のまま。
          反射の更新は1フレームおきに間引く（直前の反射像を使い回す）。
@@ -2650,7 +2650,7 @@
       '  vHalfS = max(pSize * 0.5, 0.001);',
       '  vCrisp = uNiagara > 0.5 || aFx.z > -0.1 || aFx.z < -0.9 ? 0.0 : max(smoothstep(0.18, 0.75, tcA), smoothstep(0.05, 0.35, age)) * (1.0 - smoothstep(4.0, 5.5, aS9));',   // 0＝開いた直後の柔らかい光、1＝くっきり
       '  if (uSel > 0.5 && (ri9 > 0.5 || (aSize < 0.0 && position.y >= 45.0))) valid = 0.0;',
-      '  if (uSel > 1.5) vAlpha *= 0.42;',
+      '  if (uSel > 1.5) vAlpha *= uSel > 2.5 ? 0.16 : 0.42;',
       '  gl_PointSize = pSize * valid;',
       '  gl_Position = projectionMatrix * (modelViewMatrix * vec4(posC, 1.0));',
       '  if (valid < 0.5) gl_Position = vec4(0.0, 0.0, -3.0, 1.0);',
@@ -2801,10 +2801,9 @@
       var Z = S.size, P = S.pos, V = S.vel, B = S.birth, D = S.seed, h = -1, i, q, a, b; if (S.rise) { for (i = 0; i < n; i++) Z[SL[i]] = -4000 - Math.abs(Z[SL[i]]); return; }
       for (i = 0; i < n; i++) { q = SL[i]; a = q * 3; b = h * 3; if (h >= 0 && D[q] === D[h] && V[a] === V[b] && V[a + 1] === V[b + 1] && V[a + 2] === V[b + 2] && P[a + 1] === P[b + 1] && P[a] === P[b] && B[q] > B[h] + 0.004) Z[q] = -Math.abs(Z[q]); else h = q; }
     }
-    var ribV9 = false, nia9 = true, smk9 = false, nln9 = null;
-    function lightRefl(on, xr) { sparkPool.mats[0].uniforms.uSel.value = on ? (xr ? 2 : 1) : 0; if (Rib.mesh) { if (on) { ribV9 = Rib.mesh.visible; Rib.mesh.visible = false; } else Rib.mesh.visible = ribV9; }
-      if (on) { nln9 = [niagaraLineGroup, niagaraLineGroupOte].filter(function (o) { return o.visible; }); nln9.forEach(function (o) { o.visible = false; }); } else if (nln9) { nln9.forEach(function (o) { o.visible = true; }); nln9 = null; }      // 橋の上のナイアガラの火の線
-      if (on) { nia9 = niagaraPool.points.visible; smk9 = smokePool.points.visible; niagaraPool.points.visible = smokePool.points.visible = false; } else { niagaraPool.points.visible = nia9; smokePool.points.visible = smk9; } }      // 水面の像を描く間だけ、頭玉などにしぼる
+    var ribV9 = false, smk9 = false;
+    function lightRefl(on, xr) { niagaraPool.mats.forEach(function (m) { m.uniforms.uSel.value = on && xr ? 3 : 0; }); sparkPool.mats[0].uniforms.uSel.value = on ? (xr ? 2 : 1) : 0; if (Rib.mesh) { if (on) { ribV9 = Rib.mesh.visible; Rib.mesh.visible = false; } else Rib.mesh.visible = ribV9; }
+      if (on) { smk9 = smokePool.points.visible; smokePool.points.visible = false; } else smokePool.points.visible = smk9; }      // 水面の像を描く間だけ、頭玉などにしぼる
     /* 尾の複製（頭と同じ位置・速度・種で、遅れて生まれる粒の並び）を見つけて、星が通った場所に残る火の粉に変える。
        0.45秒より短い尾はそのまま（星にくっついて見える）。川や橋から打ち上がる噴水・扇などは対象外 */
     function flashGrains(L) {
@@ -22474,7 +22473,7 @@ var BW2 = 205, BH2 = 150;
         transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, blending: THREE.AdditiveBlending }));
       m.renderOrder = 1; m.visible = false; m.frustumCulled = false; scene.add(m); return m;
     })();
-    function xrBusy() { var c = Comet.mesh; return sparkPool.used() > 0 || shells.length > 0 || !!(c && c.visible && c.geometry.instanceCount); }      // 花火が出ているか
+    function xrBusy() { var c = Comet.mesh; return niagaraLineGroup.visible || niagaraPool.endAll > T || sparkPool.used() > 0 || shells.length > 0 || !!(c && c.visible && c.geometry.instanceCount); }      // 花火が出ているか
     var xrRT = null, xrRn = 0, xrRvp = new THREE.Matrix4(), xrCam = new THREE.PerspectiveCamera(), xrM = new THREE.Matrix4(), xrQt = new THREE.Quaternion(), xrSc = new THREE.Vector3(), xrHd = new THREE.Vector3();
     function xrReflect(pf) {
       var U = waterMat.uniforms, li = densityMode === 'light', on = li ? xrBusy() : xrMode === 'vr', C = renderer.xr.getCamera().cameras; U.uReflAmt.value = on ? 1 : 0; U.uReflAdd.value = li ? 1 : 0; arWater.visible = on && li && xrMode === 'ar' && !!xrRT; if (!on || !C.length || !C[0].viewport) return;
@@ -22493,7 +22492,7 @@ var BW2 = 205, BH2 = 150;
         var cur = renderer.getRenderTarget(), rv = xrRig.visible, wv = waterMesh.visible; size(pr, w, h); xrRig.visible = false; waterMesh.visible = false; renderer.xr.enabled = false; renderer.clippingPlanes = [reflPlane];
         var back9 = hideRefl(); try { renderer.setRenderTarget(xrRT); if (li) {
           var ac9 = renderer.autoClear, cm9 = Comet.mesh; renderer.clear(); renderer.autoClear = false; lightRefl(true, true);
-          try { renderer.render(sparkPool.points, xrCam); if (shells.length) renderer.render(shellPool.points, xrCam); if (cm9 && cm9.visible) renderer.render(cm9, xrCam); } finally { lightRefl(false); renderer.autoClear = ac9; }
+          try { renderer.render(sparkPool.points, xrCam); if (shells.length) renderer.render(shellPool.points, xrCam); if (niagaraPool.endAll > T) renderer.render(niagaraPool.points, xrCam); [niagaraLineGroup, niagaraLineGroupOte].forEach(function (g) { if (g.visible) renderer.render(g, xrCam); }); if (cm9 && cm9.visible) renderer.render(cm9, xrCam); } finally { lightRefl(false); renderer.autoClear = ac9; }
         } else { lightRefl(true); try { renderer.render(scene, xrCam); } finally { lightRefl(false); } } } finally { back9(); renderer.clippingPlanes = []; renderer.xr.enabled = true; renderer.setRenderTarget(cur); xrRig.visible = rv; waterMesh.visible = wv; size(pf); }
       }
       U.uReflTex.value = xrRT.texture; U.uReflVP.value.copy(xrRvp);
